@@ -2,6 +2,10 @@
 
 A local prototype for iPhone and iPad, with an iOS 16 deployment target. The containing app offers setup steps, prompts and a practice field. The keyboard extension draws its own keys and calls the shared C++ engine through a C header. It requests no Full Access. It has no network client, analytics, text log, shared container or purchase flow.
 
+## Use GitHub Actions without a Mac
+
+Follow [the internal TestFlight guide](../docs/testflight.md). Both the host and the extension need signing. The normal check builds an unsigned device archive and verifies the embedded keyboard. The **Internal TestFlight** workflow only runs manually on main.
+
 ## Build on a Mac
 
 Install Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen). Use the entire repository so the parent directory contains `core/swipe.h` and `core/swipe.cpp`. Run these commands from `ios`.
@@ -12,7 +16,7 @@ xcodebuild -project SwipeLab.xcodeproj -scheme SwipeLab -configuration Debug \
   -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
 ```
 
-For device testing, change `SWIPELAB_ID` in `project.yml` to your own reverse-DNS identifier, run `xcodegen generate` again, then open `SwipeLab.xcodeproj`. The extension uses the parent ID with `.keyboard` appended. In Xcode choose your team on both targets. Run the SwipeLab scheme on the phone. Keep signing credentials local. Regeneration overwrites edits to the generated project.
+For local testing on a different developer team, change `SWIPELAB_ID` in `project.yml` to your own reverse-DNS identifier, run `xcodegen generate` again, then open `SwipeLab.xcodeproj`. The extension uses the parent ID with `.keyboard` appended. In Xcode choose your team on both targets. Run the SwipeLab scheme on the phone. Keep signing credentials local. Regeneration overwrites edits to the generated project.
 
 ## Try it
 
@@ -37,4 +41,4 @@ The case-insensitive list lives only in the keyboard extension's memory. It clea
 
 ## Scope
 
-The engine's small vocabulary and a simple spacing rule make this a gesture experiment. The host may provide limited or no preceding text. Candidate ranking is synchronous and should be profiled again before enlarging the dictionary. SwipeLab currently has one English letter layout, limited punctuation and no numeric or emoji layout. Mode choices last for the current extension instance. No user dictionary or adaptive training is present. All device checks and the Xcode build still need validation on Apple hardware before distribution.
+The engine's small vocabulary and a simple spacing rule make this a gesture experiment. The host may provide limited or no preceding text. Candidate ranking is synchronous and should be profiled again before enlarging the dictionary. SwipeLab currently has one English letter layout, limited punctuation and no numeric or emoji layout. Mode choices last for the current extension instance. No user dictionary or adaptive training is present. The device archive compiles on GitHub-hosted macOS. Signing and real typing behavior still need confirmation on the intended Apple team and device.

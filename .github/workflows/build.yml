@@ -32,13 +32,12 @@ jobs:
           xcodegen generate
           xcodebuild -project SwipeLab.xcodeproj -scheme SwipeLab -configuration Debug \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/sim" build
-      - name: Install and launch the practice app on an available iPhone simulator
-        run: bash ios/ci/launch-simulator.sh
-
       - name: Archive for iPhone and verify the embedded keyboard
         env:
           BUILD_NUMBER: ${{ github.run_number }}
         run: bash ios/ci/archive.sh
+      - name: Check the internal TestFlight export configuration without credentials
+        run: bash ios/ci/testflight.sh check
       - name: Package the unsigned archive
         run: |
           app="$RUNNER_TEMP/SwipeLab.xcarchive/Products/Applications/SwipeLab.app"
@@ -53,6 +52,10 @@ jobs:
           archive: false
           retention-days: 7
           if-no-files-found: error
+
+      - name: Install and launch the practice app on an available iPhone simulator
+        timeout-minutes: 8
+        run: bash ios/ci/launch-simulator.sh
 
   android:
     runs-on: ubuntu-latest

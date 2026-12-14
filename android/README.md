@@ -2,6 +2,10 @@
 
 This is an experimental English (US) input method and a small practice app. It uses native Kotlin views. A JNI bridge passes normalized touch points and a short text prefix to the shared C++17 engine in the root `core` directory. Keep both directories together.
 
+## Download a CI build
+
+Open [Check native builds](https://github.com/lb26-creator/SwipeLab/actions/workflows/build.yml), choose a successful run, and download `app-debug.apk` under Artifacts. This is a debug build. The ephemeral signing key may differ between runs, so upgrading an existing debug installation can require uninstalling the old copy first.
+
 ## Build locally
 
 Use JDK 17, Gradle 8.13, Android SDK Platform 36, Build Tools 35.0.0, NDK 28.2.13676358 and CMake 3.22.1. Install Android tools from Android Studio’s SDK Manager and point `ANDROID_HOME` to the SDK. This source snapshot omits the binary Gradle wrapper. From the `android` directory, run the following with an installed Gradle 8.13 distribution.
@@ -31,4 +35,4 @@ Alternatively, generate a wrapper locally with `gradle wrapper --gradle-version 
 
 The app declares no Internet permission. It has no billing, analytics, text history or persistent dictionary. The swipe path is processed locally. Ordinary text and short or long message fields allow a prefix of up to 128 UTF-16 code units before the cursor. In Pick mode a pending choice briefly holds this prefix so it can be checked again before insertion. The keyboard only attempts ranking for an insertion point in an eligible field. It skips context requests and swipe processing for password variants, other input classes, fields requesting no suggestions or no personalized learning, and unknown editor types. The keyboard must rely on the host reporting its field type and selection correctly. A host may still edit its own text.
 
-The vocabulary, layout and spacing rules are limited. There is no gesture preview, persistent learning or emoji panel. Ranking and prefix reads are synchronous. The context lookup can be slow in some editors. Profile on actual devices before increasing the dictionary size. The Android build, accessibility, lifecycle handling and on-device behavior still need SDK and hardware validation.
+The vocabulary, layout and spacing rules are limited. There is no gesture preview, persistent learning or emoji panel. Ranking and prefix reads are synchronous. The context lookup can be slow in some editors. Profile on actual devices before increasing the dictionary size. GitHub Actions builds the debug APK. Accessibility, lifecycle handling and on-device behavior still need hardware validation.

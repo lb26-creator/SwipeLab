@@ -4,6 +4,8 @@ An experimental open-source swipe keyboard for iOS and Android. **Use the senten
 
 This is a source prototype with a small English (US) test vocabulary. No release binaries, accounts, cloud inference, telemetry, payments or analytics. The product name, app IDs and Apache 2.0 licensing choice are provisional until the first public release.
 
+**Testing on an iPhone without a Mac?** Follow the [internal TestFlight setup](docs/testflight.md). The unsigned device artifact cannot be installed directly.
+
 ## What you can try
 
 - **Instant** inserts the top match on lift. The keyboard never revisits that word on a later swipe.
@@ -31,7 +33,7 @@ These are engineering fixtures. The example phrases are present in the seed data
 | Shared engine | From the repository root, run `make test` with Make and a C++17 compiler. `make sanitize` runs the same suite under AddressSanitizer and UndefinedBehaviorSanitizer. |
 | iOS | See [iOS setup](ios/README.md) for XcodeGen, Swift, the practice app and the keyboard extension. |
 | Android | See [Android setup](android/README.md) for Kotlin, Gradle, CMake, the practice app and input method service. |
-| GitHub | After the workflow reaches the default branch, manually run **Check native builds** in Actions to test both platforms and the engine. It uses read-only repository permissions, builds for the simulator and Android debug, and publishes nothing. |
+| GitHub | Run **Check native builds** manually or push to `ci/native-builds`. It tests the engine, builds the iOS simulator host and device archive, and saves an unsigned IPA and Android debug APK for seven days. Apple signing is a separate manual workflow. |
 
 Keep the directory layout intact. Both mobile clients compile the same [C++ source](core/swipe.cpp) behind a narrow [C interface](core/swipe.h). iOS uses a bridging header. Android uses JNI. Platform code owns editing. The engine only returns candidate words.
 
@@ -44,9 +46,9 @@ Keep the directory layout intact. Both mobile clients compile the same [C++ sour
 
 ## Limits and next milestone
 
-The 444 entries include a single-letter tap. This is a test vocabulary, far too small for normal use. There is no persistent learning, no undo of a whole swipe and no candidate strip after Instant commits. Neither platform has been built or tested on a real phone in this snapshot. The checked-in build workflow is also unverified.
+The 444 entries include a single-letter tap. This is a test vocabulary, far too small for normal use. There is no persistent learning, no undo of a whole swipe and no candidate strip after Instant commits. Both platforms compile on GitHub Actions. Physical-device behavior and the signed TestFlight upload still need verification.
 
-Next, validate mobile builds and measure real swipes on held-out phrases. Add a properly licensed English lexicon with a compact search index, local vocabulary and corrections, a persistent reversible block list, and one-tap correction at the cursor with a stale-text guard. Retain the zero automatic rewrites invariant in every mode. See [product and test plan](docs/plan.md).
+Next, measure real swipes on held-out phrases. Add a properly licensed English lexicon with a compact search index, local vocabulary and corrections, a persistent reversible block list, and one-tap correction at the cursor with a stale-text guard. Retain the zero automatic rewrites invariant in every mode. See [product and test plan](docs/plan.md).
 
 ## Contributing
 
