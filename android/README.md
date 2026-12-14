@@ -11,11 +11,17 @@ Open [Check native builds](https://github.com/lb26-creator/SwipeLab/actions/work
 Use JDK 17, Gradle 8.13, Android SDK Platform 36, Build Tools 35.0.0, NDK 28.2.13676358 and CMake 3.22.1. Install Android tools from Android Studio’s SDK Manager and point `ANDROID_HOME` to the SDK. This source snapshot omits the binary Gradle wrapper. From the `android` directory, run the following with an installed Gradle 8.13 distribution.
 
 ```sh
-gradle :app:assembleDebug
+gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
 Alternatively, generate a wrapper locally with `gradle wrapper --gradle-version 8.13`, open the `android` directory in Android Studio and run the app. The minimum device API is 26. Replace the placeholder application ID before distribution. If changing the Kotlin package, update the JNI entry point, manifest component names, namespace and settings activity together.
+
+## Editor contract tests
+
+`gradle --no-daemon :app:testDebugUnitTest` runs the JVM tests without an emulator. The service delegates authorization to `SwipeEdits.kt`. The test supplies a delayed ranker and an editor that records each requested insertion. E01–E07 cover Instant, explicit Pick, cursor and field changes, cancellation, duplicate delivery and out-of-order choices. Additional cases check a changed prefix, unknown state, a rejected insertion and no match.
+
+Both modes recheck the eligible connection, reported cursor and bounded text prefix before acting. An unavailable prefix blocks the swipe. A rejected insert is never retried automatically. The host can still change text between verification and insertion. Validate selection, composition and input callbacks on a device. Ranking remains synchronous. The delayed test double exercises invalidation and does not implement a queue.
 
 ## On a test phone or emulator
 

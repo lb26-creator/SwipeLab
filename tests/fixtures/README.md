@@ -29,5 +29,6 @@ diff -u tests/fixtures/seed-v1.tsv build/proposed.tsv
 
 Review each changed candidate and its counterexamples before accepting a
 change. Use `make regenerate-reference` only for an intentional refresh,
-then update this provenance record. Version a different lexicon separately
+then update this provenance record and the hash in `lexicon/sources.lock`.
+Version a different lexicon separately
 so the seed results remain comparable.

@@ -34,7 +34,8 @@ jobs:
           UBSAN_OPTIONS: halt_on_error=1
 
   ios:
-    runs-on: macos-latest
+    # Validate the unsigned build on the same runner family as TestFlight.
+    runs-on: macos-26-intel
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
