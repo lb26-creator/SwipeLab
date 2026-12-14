@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cctype>
 #include <cstdlib>
+#include <fstream>
 #include <iostream>
 #include <limits>
 #include <random>
@@ -74,7 +75,48 @@ void expect(const Path& path, const string& before, string expected) {
     require(list.substr(0,list.find('\n'))==expected,before+" ___ expected "+expected+" got "+list);
 }
 
-int main() {
+// Each case has a stable name and the complete ordered result from the public
+// API. Reject missing, extra and reordered rows as well as altered candidates.
+class SeedReference {
+    vector<string> rows{"case\tordered_candidates"};
+public:
+    void add(const string& name, string result) {
+        replace(result.begin(),result.end(),'\n',',');
+        rows.push_back(name+'\t'+(result.empty()?"-":result));
+    }
+
+    void check(const string& path) const {
+        ifstream input(path);
+        require(input.is_open(),"cannot open reference "+path);
+        string line;
+        size_t i=0;
+        for(const auto& actual:rows) {
+            ++i;
+            require(bool(getline(input,line)),"missing reference row "+to_string(i));
+            if(!line.empty() && line.back()=='\r') line.pop_back(); // CRLF checkout
+            require(line==actual,"reference mismatch at row "+to_string(i)+
+                    "\nexpected: "+line+"\nobserved: "+actual);
+        }
+        require(!getline(input,line) && input.eof() && !input.bad(),
+                "extra rows or read error in "+path);
+        cout<<"Verified "<<rows.size()-1<<" ordered seed cases.\n";
+    }
+
+    void write(const string& path) const {
+        ofstream output(path,ios::binary);
+        for(const auto& row:rows) output<<row<<'\n';
+        output.close();
+        require(bool(output),"cannot write reference "+path);
+    }
+};
+
+int main(int argc,char** argv) {
+    const bool write=argc==3 && string(argv[1])=="--write-reference";
+    if(argc!=1 && !write && !(argc==3 && string(argv[1])=="--reference")) {
+        cerr<<"Usage: engine_tests [--reference FILE | --write-reference FILE]\n";
+        return 2;
+    }
+    SeedReference reference;
     const auto financial=between("money","mother");
     const auto reply=between("yep","terri");
     const auto conjunction=between("and","abs");
@@ -89,6 +131,33 @@ int main() {
     expect(other,"A red ","rose");
     expect(other,"a RED rose. How ","else");
     expect(reply,"Dear. ","yep");
+    auto record=[&](const string& id,const Path& path,const string& context="",
+                    const string& blocked="") {
+        const string matches=rankWords(path,context,blocked);
+        reference.add(id,matches);
+        return matches;
+    };
+    record("money-mother/cost",financial,"What about the opportunity cost of the ");
+    record("money-mother/call",financial,"I want to call my ");
+    record("yep-Terri/start",reply);
+    record("yep-Terri/dear",reply,"Dear ");
+    record("and-abs/bread",conjunction,"bread ");
+    record("and-abs/trained",conjunction,"I trained my ");
+    record("else-rose/anyone",other,"Does anyone ");
+    record("else-rose/red",other,"A red ");
+    record("boundary/reset",reply,"Dear. ");
+    record("block/mixed-case",reply,"Dear ","ABS\r\ntErRi");
+    record("block/whole-word",reply,"Dear ","Terrier");
+    // Parallel one-key strokes 'as' and 'we' have equal seed priors. The
+    // midpoint and an unseen context make vocabulary order the tie-breaker.
+    const Path tied={1.25f,1.f,2.25f,1.f};
+    const auto ordered=record("tie/as-we",tied,"sentinel ");
+    require(ordered=="as\nwe" || ordered.find("as\nwe\n")==0,"seed tie order");
+    record("block/tie-winner",tied,"sentinel ","as");
+    record("reject/geometry",{-1.f,-1.f,11.f,4.f});
+    record("reject/zero-motion",{1,1,1,1});
+    record("reject/nonfinite",{1,1,1,numeric_limits<float>::quiet_NaN()});
+    record("reject/out-of-bounds",{-100,1,5,1});
     expect(trace("abs"),"","abs");
     expect(trace("terri"),"","Terri");
     expect(trace("mother"),"","mother");
@@ -119,13 +188,15 @@ int main() {
             if(word.size()<2) continue;
             ++total;
             const string matches=rankWords(trace(word));
+            reference.add("ideal/"+word,matches);
             top+=int(matches.substr(0,matches.find('\n'))==word);
             included+=int(("\n"+matches+"\n").find("\n"+word+"\n")!=string::npos);
         }
     }
     cout << lexicon.size()<<" seed entries. Perfect key-center paths, no prefix: "
          <<top<<"/"<<total<<" first, "<<included<<"/"<<total<<" top three.\n";
-    require(included*100 >= total*99, "seed coverage");
+    require(lexicon.size()==444 && total==443 && top==438 && included==443,
+            "seed-v1 ideal-path totals changed");
     const float qwerty[]={.5f,.5f,1.5f,.5f};
     char buf[32]="x";
     require(kb_rank(nullptr,2,"",buf,32)==0 && buf[0]==0,"null path");
@@ -152,5 +223,7 @@ int main() {
         require(n>=0 && n<=3 && out[room]=='X' &&
                 find(out.begin(),out.begin()+room,0)!=out.begin()+room, "randomized bounds");
     }
+    if(write) reference.write(argv[2]);
+    else reference.check(argc==3?argv[2]:"tests/fixtures/seed-v1.tsv");
     cout << "All "<<checks<<" checks passed. These are synthetic fixtures, not accuracy on human swipes.\n";
 }

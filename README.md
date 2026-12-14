@@ -1,6 +1,8 @@
 # SwipeLab
 
-An experimental open-source swipe keyboard for iOS and Android. **Use the sentence to choose the current word. Leave the words the writer has already entered alone.**
+SwipeLab is an experimental, offline input intelligence engine. The iOS and Android keyboards demonstrate one way to use it. **Use the sentence to choose the current word. Leave the words the writer has already entered alone.**
+
+A host can supply its own candidate list to [kb_rerank](core/rerank.h) or send a gesture to [kb_rank](core/swipe.h). The two paths share context evidence. Only the host can edit text. See the [standalone C example and test protocol](docs/sprint-1.md).
 
 This is a source prototype with a small English (US) test vocabulary. No release binaries, accounts, cloud inference, telemetry, payments or analytics. The product name, app IDs and Apache 2.0 licensing choice are provisional until the first public release.
 
@@ -46,7 +48,7 @@ Keep the directory layout intact. Both mobile clients compile the same [C++ sour
 
 ## Limits and next milestone
 
-The 444 entries include a single-letter tap. This is a test vocabulary, far too small for normal use. There is no persistent learning, no undo of a whole swipe and no candidate strip after Instant commits. Both platforms compile on GitHub Actions. Physical-device behavior and the signed TestFlight upload still need verification.
+The 444 entries include a single-letter tap. This is a test vocabulary, far too small for normal use. There is no persistent learning, no undo of a whole swipe and no candidate strip after Instant commits. [Internal TestFlight upload 2](https://github.com/lb26-creator/SwipeLab/actions/runs/49396343735) used the earlier source revision a1edaa19. It does not contain these changes. Verify installation and behavior separately on hardware.
 
 Next, measure real swipes on held-out phrases. Add a properly licensed English lexicon with a compact search index, local vocabulary and corrections, a persistent reversible block list, and one-tap correction at the cursor with a stale-text guard. Retain the zero automatic rewrites invariant in every mode. See [product and test plan](docs/plan.md).
 

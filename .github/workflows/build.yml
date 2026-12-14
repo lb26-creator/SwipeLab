@@ -2,21 +2,36 @@ name: Check native builds
 on:
   workflow_dispatch:
   push:
-    branches: ['ci/native-builds']
+    branches: ['ci/native-builds', 'sprint/01-input-engine']
 
 permissions:
   contents: read
 
 jobs:
   engine:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    env:
+      CXX: g++-13
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Record toolchain and test inputs
+        run: |
+          "$CXX" --version
+          python3 tools/verify_inputs.py
+      - name: Link a standalone C host without the gesture recognizer
+        run: |
+          mkdir -p build
+          cc -std=c11 -Wall -Wextra -Werror -pedantic -Icore -c examples/host.c -o build/host.o
+          "$CXX" -std=c++17 -O2 -Icore core/rerank.cpp build/host.o -o build/host
+          ./build/host
       - run: make test
+      - run: make check-reference
       - run: make sanitize
+        env:
+          UBSAN_OPTIONS: halt_on_error=1
 
   ios:
     runs-on: macos-latest
@@ -25,6 +40,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Test editor without UIKit
+        run: |
+          mkdir -p build
+          swiftc -swift-version 5 ios/Keyboard/SwipeEditor.swift ios/Tests/main.swift -o build/ios-editor-tests
+          ./build/ios-editor-tests
       - run: command -v xcodegen || brew install xcodegen
       - name: Build simulator app and keyboard
         working-directory: ios
@@ -76,9 +96,9 @@ jobs:
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
             "platforms;android-36" "build-tools;35.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
-      - name: Build debug APK
+      - name: Test editor and build debug APK
         working-directory: android
-        run: gradle --no-daemon :app:assembleDebug
+        run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug
       - name: Save Android debug app
         uses: actions/upload-artifact@v7
         with:

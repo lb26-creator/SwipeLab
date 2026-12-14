@@ -31,6 +31,20 @@ In Pick mode, **hold a suggestion** to hide that word in both modes for the rest
 
 The case-insensitive list lives only in the keyboard extension's memory. It clears when the keyboard view disappears, including when switching keyboards. No text is added or removed by hiding or restoring a word.
 
+## Test edit decisions without a keyboard
+
+From the repository root on a Mac with the Swift compiler, run
+
+```sh
+mkdir -p build
+swiftc -swift-version 5 ios/Keyboard/SwipeEditor.swift ios/Tests/main.swift -o build/ios-editor-tests
+./build/ios-editor-tests
+```
+
+The test host records each insertion and the resulting text. A delayed ranker exercises duplicate callbacks, out-of-order Pick results and stale buttons against the same Swift adapter the extension uses. This test needs no signing, UIKit, model or phone.
+
+SwipeLab checks a document identifier and bounded text on both sides of the cursor. If text is selected or the proxy reports a nonempty field without visible context, use literal entry instead. An empty field can have no surrounding context. The proxy does not give the extension an atomic edit transaction. Keep the hardware checks below to catch differences in how host apps report changes.
+
 ## Device checks
 
 - Try the practice prompts. Compare the first choice across repeated swipes. Try contexts where **abs**, **mother**, **rose** and **Terri** are correct too. Record only synthetic examples.

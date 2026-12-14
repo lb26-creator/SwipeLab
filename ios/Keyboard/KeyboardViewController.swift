@@ -2,12 +2,6 @@
 import UIKit
 
 final class KeyboardViewController: UIInputViewController {
-    private struct Anchor: Equatable {
-        let id: UUID
-        let before: String
-        let after: String
-    }
-
     private let board = LetterBoard(frame: .zero)
     private let suggestions = UIStackView()
     private let status = UILabel()
@@ -18,7 +12,7 @@ final class KeyboardViewController: UIInputViewController {
     private lazy var comma = key(",", label: "Comma") { $0.insertLiteral($0.board.shifted ? "'" : ",") }
     private var instant = true
     private var hiddenWords = Set<String>()
-    private var anchor: Anchor?
+    private let editor = SwipeEditor()
     private var keyboardHeight: NSLayoutConstraint?
 
     override func viewDidLoad() {
@@ -93,7 +87,7 @@ final class KeyboardViewController: UIInputViewController {
         }, for: .touchUpInside)
         let enter = key("↵", label: "Return") { $0.insertLiteral("\n") }
         let delete = key("⌫", label: "Delete") { controller in
-            if controller.anchor != nil {
+            if controller.editor.isPending {
                 controller.discard()
             } else {
                 controller.textDocumentProxy.deleteBackward()
@@ -133,6 +127,11 @@ final class KeyboardViewController: UIInputViewController {
         hiddenWords.removeAll()
         reset()
         super.viewWillDisappear(animated)
+    }
+
+    override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
+        reset()
+        super.viewWillTransition(to: size, with: coordinator)
     }
 
     override func selectionDidChange(_ textInput: UITextInput?) {
@@ -182,7 +181,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func discard(_ message: String? = nil) {
-        anchor = nil
+        editor.cancel()
         for button in suggestions.arrangedSubviews { button.removeFromSuperview() }
         suggestions.isHidden = true
         status.isHidden = false
@@ -215,8 +214,8 @@ final class KeyboardViewController: UIInputViewController {
 
     private func hideCandidate(_ button: UIButton) -> Bool {
         guard !instant, button.superview === suggestions,
-              let word = button.title(for: .normal), let source = anchor,
-              source == currentAnchor() else { return false }
+              let word = button.title(for: .normal),
+              editor.isChoosing(at: currentAnchor(textDocumentProxy)) else { return false }
         hiddenWords.insert(word.lowercased())
         announce("Hid \(word). Hold Pick to reset.")
         return true
@@ -234,33 +233,53 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     // Keep a bounded snapshot only while a gesture or choice is pending.
-    private func currentAnchor() -> Anchor? {
-        let proxy = textDocumentProxy
-        guard proxy.selectedText?.isEmpty != false else { return nil }
-        let before = String((proxy.documentContextBeforeInput ?? "").suffix(128))
-        let after = String((proxy.documentContextAfterInput ?? "").prefix(16))
-        return Anchor(id: proxy.documentIdentifier, before: before, after: after)
+    private func currentAnchor(_ proxy: UITextDocumentProxy) -> SwipeEditor.Anchor? {
+        SwipeEditor.Anchor(document: proxy.documentIdentifier, hasText: proxy.hasText,
+                           selection: proxy.selectedText, before: proxy.documentContextBeforeInput,
+                           after: proxy.documentContextAfterInput)
     }
 
     private func beginSwipe() {
         discard()
-        anchor = currentAnchor()
-        if anchor == nil { discard("Deselect text to swipe") }
+        editor.begin(at: currentAnchor(textDocumentProxy), instant: instant, shifted: board.shifted)
+        if !editor.isPending { discard("Check cursor or tap to spell") }
     }
 
     private func endSwipe(_ xy: [Float]) {
-        guard let source = anchor else { return }
-        guard source == currentAnchor() else { discard(); return }
-        let words = Ranker.words(for: xy, preceding: source.before, hidden: hiddenWords)
-        guard let first = words.first else { discard("No match. Tap to spell."); return }
-        if instant {
-            commit(first)
-        } else {
+        guard let request = editor.lift(at: currentAnchor(textDocumentProxy)) else { return }
+        let words = Ranker.words(for: xy, preceding: request.preceding, hidden: hiddenWords)
+        let proxy = textDocumentProxy
+        let result = editor.complete(request.token, words: words, at: currentAnchor(proxy)) {
+            proxy.insertText($0)
+        }
+        handle(result, token: request.token)
+    }
+
+    private func choose(_ word: String, token: UUID) {
+        let proxy = textDocumentProxy
+        let result = editor.choose(token, word: word, at: currentAnchor(proxy)) {
+            proxy.insertText($0)
+        }
+        handle(result, token: token)
+    }
+
+    private func handle(_ result: SwipeEditor.Result, token: UUID) {
+        switch result {
+        case .ignored:
+            return
+        case .invalidated:
+            discard()
+        case .noMatch:
+            discard("No match. Tap to spell.")
+        case .inserted:
+            discard()
+            setShift(false)
+        case .choices(let words):
             status.isHidden = true
             suggestions.isHidden = false
             for word in words {
                 let shown = displayWord(word)
-                let button = key(shown, label: "Insert " + shown) { $0.commit(word) }
+                let button = key(shown, label: "Insert " + shown) { $0.choose(word, token: token) }
                 enableHold(button, action: #selector(heldCandidate(_:)))
                 button.accessibilityHint = "Hold to hide for this keyboard session."
                 button.accessibilityCustomActions = [
@@ -276,19 +295,6 @@ final class KeyboardViewController: UIInputViewController {
 
     private func displayWord(_ word: String) -> String {
         board.shifted ? word.prefix(1).uppercased() + String(word.dropFirst()) : word
-    }
-
-    private func commit(_ word: String) {
-        guard let source = anchor, source == currentAnchor() else { discard(); return }
-        var prefix = ""
-        if let last = source.before.last, !last.isWhitespace, !"([{“‘'/–-".contains(last) {
-            prefix = " "
-        }
-        let insertion = prefix + displayWord(word)
-        discard()
-        setShift(false)
-        // Always append in a single operation. No previous text is re-scored or replaced.
-        textDocumentProxy.insertText(insertion)
     }
 
     private func insertLiteral(_ letter: String) {

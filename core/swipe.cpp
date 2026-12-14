@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "swipe.h"
-#include "seeds.h"
+#include "context.h"
 
 #include <algorithm>
 #include <array>
@@ -16,8 +16,7 @@ struct Point { float x, y; };
 using Curve = std::array<Point, 32>;
 using Text = std::string_view;
 
-char lower(char v) { return v >= 'A' && v <= 'Z' ? char(v + 32) : v; }
-bool isLetter(char v) { return v >= 'a' && v <= 'z'; }
+using swipelab::lower;
 
 float squared(Point a, Point b) {
     const float x = a.x - b.x, y = a.y - b.y;
@@ -54,52 +53,11 @@ bool resample(const std::vector<Point>& input, Curve& curve) {
     return true;
 }
 
-struct History {
-    // suffix[i] is the most recent i+1 words of this sentence.
-    std::array<std::string,3> suffix{};
-    void push(const std::string& word) {
-        for(int i=2; i>0; --i)
-            suffix[i] = suffix[i-1].empty() ? "" : suffix[i-1]+" "+word;
-        suffix[0] = word;
-    }
-};
-
-template<class Visit>
-History scan(Text input, Visit visit) {
-    History context;
-    std::string w;
-    for (size_t i=0; i<=input.size(); ++i) {
-        const char c = i<input.size() ? lower(input[i]) : ' ';
-        if (isLetter(c)) { w+=c; continue; }
-        if (!w.empty()) {
-            visit(context, w);
-            context.push(w);
-            w.clear();
-        }
-        if (c=='.' || c=='!' || c=='?' || c=='\n') context=History{};
-    }
-    return context;
-}
-
 struct Entry {
     std::string display;
     float prior;
     Curve shape;
-    std::array<std::unordered_map<std::string,int>,3> evidence;
-    int starts=0;
-    float boost(const History& context) const {
-        if(context.suffix[0].empty())
-            return 0.13f * float(std::min(starts,3));
-        // Use just the longest available suffix. A single phrase should
-        // never count as three independent observations.
-        constexpr float levels[] = {0.45f, 0.95f, 1.45f};
-        for (int i=2; i>=0; --i) {
-            auto found = evidence[i].find(context.suffix[i]);
-            if (found!=evidence[i].end())
-                return levels[i] + 0.08f * float(std::min(3,found->second-1));
-        }
-        return 0.f;
-    }
+    const swipelab::Evidence* context;
 };
 
 std::vector<Entry> vocabulary() {
@@ -115,7 +73,7 @@ std::vector<Entry> vocabulary() {
             std::transform(normalized.begin(),normalized.end(),normalized.begin(),lower);
             std::vector<Point> path;
             for (char c: normalized) path.push_back(center(c));
-            Entry e{std::string(word),prior,{},{}};
+            Entry e{std::string(word),prior,{},swipelab::lookup(normalized)};
             if (resample(path,e.shape) && index.emplace(normalized,table.size()).second)
                 table.push_back(std::move(e));
         }
@@ -123,13 +81,6 @@ std::vector<Entry> vocabulary() {
     add(seeds::frequent,0.38f);
     add(seeds::common,0.18f);
     add(seeds::occasional,0.f);
-    scan(seeds::examples,[&](const History& h,const std::string& word){
-        const auto found=index.find(word);
-        if(found==index.end()) return;
-        if(h.suffix[0].empty()) ++table[found->second].starts;
-        for(size_t i=0;i<h.suffix.size();++i)
-            if(!h.suffix[i].empty()) ++table[found->second].evidence[i][h.suffix[i]];
-    });
     return table;
 }
 
@@ -159,8 +110,7 @@ int rankPath(const float* xy, int count, Text context, Text blocked, char* out, 
     if(!resample(trace,gesture)) return 0;
 
     static const auto table=vocabulary();
-    if(context.size()>256) context.remove_prefix(context.size()-256);
-    auto history=scan(context,[](auto&,auto&){});
+    const auto history = swipelab::preceding(context);
     struct Match { float cost=1e9f; Text text{}; };
     std::array<Match,3> best{};
     for(const Entry& e : table) {
@@ -171,7 +121,7 @@ int rankPath(const float* xy, int count, Text context, Text blocked, char* out, 
         for(size_t i=0;i<gesture.size();++i) error+=squared(gesture[i],e.shape[i]);
         error/=float(gesture.size());
         if(error>1.65f) continue; // an implausible trace can return no candidate
-        const float cost = 1.85f*error + 0.34f*(start+finish) - e.prior - e.boost(history);
+        const float cost = 1.85f*error + 0.34f*(start+finish) - e.prior - (e.context ? e.context->boost(history) : 0.f);
         Match current{cost,e.display};
         for(auto& m : best) if (current.cost<m.cost) std::swap(current,m);
     }

@@ -9,6 +9,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.LinearLayout
@@ -31,9 +32,8 @@ class SwipeService : InputMethodService() {
     private var symbols = false
     private var shift = false
     private var eligible = false
-    private var insertionPoint = false
-    private var generation = 0L
-    private var pending = false
+    private var cursor = -1
+    private val edits = SwipeEdits(::snapshot) { connection, text -> connection.commitText(text, 1) }
     private lateinit var grid: LetterGrid
     private lateinit var mode: Button
     private lateinit var status: TextView
@@ -138,7 +138,7 @@ class SwipeService : InputMethodService() {
         controls.key("Space", 1.9f) { tapText(" ") }
         controls.key(".") { tapText(".") }
         controls.key("⌫") {
-            val dismissOnly = pending
+            val dismissOnly = edits.choices != null
             clearPending()
             if (!dismissOnly) sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
         }.contentDescription = "Delete"
@@ -152,8 +152,7 @@ class SwipeService : InputMethodService() {
     }
 
     private fun clearPending() {
-        generation++
-        pending = false
+        edits.cancel()
         if (!::grid.isInitialized) return
         choices.forEach {
             it.visibility = View.GONE
@@ -161,7 +160,7 @@ class SwipeService : InputMethodService() {
             it.setOnClickListener(null)
             it.setOnLongClickListener(null)
         }
-        val canSwipe = eligible && insertionPoint && !symbols
+        val canSwipe = eligible && cursor >= 0 && !symbols
         grid.swipeEnabled = canSwipe
         mode.isEnabled = canSwipe
         mode.text = if (instant) "Instant" else "Pick"
@@ -188,49 +187,39 @@ class SwipeService : InputMethodService() {
         currentInputConnection?.commitText(text, 1)
     }
 
+    private fun snapshot(): SwipeEdits.Anchor<InputConnection>? {
+        if (cursor < 0 || !grid.swipeEnabled || !allowed(currentInputEditorInfo)) return null
+        val connection = currentInputConnection ?: return null
+        val prefix = connection.getTextBeforeCursor(128, 0)?.toString()?.takeLast(128) ?: return null
+        if (connection !== currentInputConnection) return null
+        return SwipeEdits.Anchor(connection, cursor, prefix)
+    }
+
     private fun onTrace(path: FloatArray) {
         clearPending()
-        if (!grid.swipeEnabled || !allowed(currentInputEditorInfo)) return
-        val connection = currentInputConnection ?: return
-        val epoch = generation
-        val prefix = connection.getTextBeforeCursor(128, 0)?.toString()?.takeLast(128).orEmpty()
+        val request = edits.begin(instant) ?: return render(SwipeEdits.Unavailable)
         // The starter lexicon is English ASCII. Replace other code units
         // with boundaries so JNI modified UTF-8 cannot split surrogate pairs.
-        val ascii = prefix.map { if (it.code in 1..127) it else ' ' }.joinToString("")
+        val ascii = request.anchor.prefix.map { if (it.code in 1..127) it else ' ' }.joinToString("")
         val words = Ranker.candidates(path, ascii, blocked.joinToString("\n")).orEmpty().lineSequence()
             .filter { it.isNotBlank() }
             .take(3)
             .map { if (shift) it.replaceFirstChar { c -> c.titlecase(Locale.US) } else it }
             .toList()
-        if (epoch != generation) return
-        if (words.isEmpty()) {
-            status.text = "No match. Tap to spell."
-            return
-        }
-        val addSpace = prefix.lastOrNull()?.let { it.isLetterOrDigit() || it in ".,;:!?)]" } == true
-        fun commit(word: String) {
-            if (epoch != generation || !grid.swipeEnabled || !allowed(currentInputEditorInfo)) return
-            if (connection !== currentInputConnection) { clearPending(); return }
-            if (!instant) {
-                val now = connection.getTextBeforeCursor(128, 0)?.toString()?.takeLast(128).orEmpty()
-                if (epoch != generation || now != prefix) { clearPending(); return }
-            }
-            shift = false
-            clearPending()
-            connection.commitText((if (addSpace) " " else "") + word, 1)
-        }
-        if (instant) {
-            commit(words.first())
-        } else {
-            pending = true
+        render(edits.complete(request, words))
+    }
+
+    private fun render(result: SwipeEdits.Result) {
+        if (result === SwipeEdits.Ignored) return
+        if (result is SwipeEdits.Choices) {
             status.visibility = View.GONE
-            words.forEachIndexed { i, word ->
+            result.words.forEachIndexed { i, word ->
                 choices[i].apply {
                     text = word
                     visibility = View.VISIBLE
-                    setOnClickListener { commit(word) }
+                    setOnClickListener { render(edits.pick(result, i)) }
                     setOnLongClickListener {
-                        if (generation == epoch) {
+                        if (edits.choices === result) {
                             blocked.add(word.lowercase(Locale.US))
                             clearPending()
                             status.text = "Hidden this session — $word"
@@ -239,13 +228,21 @@ class SwipeService : InputMethodService() {
                     }
                 }
             }
+            return
+        }
+        if (result === SwipeEdits.Inserted) shift = false
+        clearPending()
+        when (result) {
+            SwipeEdits.NoMatch -> status.text = "No match. Tap to spell."
+            SwipeEdits.Unavailable -> status.text = "Check cursor. Tap to spell."
+            SwipeEdits.Rejected -> status.text = "Insert failed. Check text."
+            else -> Unit
         }
     }
 
     private fun begin(info: EditorInfo?) {
         eligible = allowed(info)
-        insertionPoint = info != null && info.initialSelStart >= 0 &&
-            info.initialSelStart == info.initialSelEnd
+        cursor = if (info != null && info.initialSelStart == info.initialSelEnd) info.initialSelStart else -1
         shift = false
         symbols = false
         if (::grid.isInitialized) grid.invalidateStroke()
@@ -266,8 +263,9 @@ class SwipeService : InputMethodService() {
                                    newSelEnd: Int, candidatesStart: Int, candidatesEnd: Int) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         val ok = newSelStart >= 0 && newSelStart == newSelEnd && candidatesStart < 0 && candidatesEnd < 0
-        if (ok != insertionPoint || oldSelStart != newSelStart || oldSelEnd != newSelEnd) {
-            insertionPoint = ok
+        val next = if (ok) newSelStart else -1
+        if (cursor != next || oldSelStart != newSelStart || oldSelEnd != newSelEnd) {
+            cursor = next
             if (::grid.isInitialized) grid.invalidateStroke()
             clearPending()
         }
