@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.22.1)
+project(swipelab LANGUAGES CXX)
+set(CORE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../core")
+add_library(swipelab SHARED src/main/cpp/bridge.cpp "${CORE_DIR}/swipe.cpp")
+target_include_directories(swipelab PRIVATE "${CORE_DIR}")
+target_compile_features(swipelab PRIVATE cxx_std_17)

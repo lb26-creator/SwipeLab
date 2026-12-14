@@ -1,0 +1,10 @@
+<input-method xmlns:android="http://schemas.android.com/apk/res/android"
+    android:settingsActivity="org.example.swipelab.PracticeActivity"
+    android:supportsSwitchingToNextInputMethod="true">
+    <subtype
+        android:imeSubtypeMode="keyboard"
+        android:imeSubtypeLocale="en_US"
+        android:languageTag="en-US"
+        android:isAsciiCapable="false"
+        android:label="@string/english"/>
+</input-method>

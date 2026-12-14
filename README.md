@@ -1,0 +1,55 @@
+# SwipeLab
+
+An experimental open-source swipe keyboard for iOS and Android. **Use the sentence to choose the current word. Leave the words the writer has already entered alone.**
+
+This is a source prototype with a small English (US) test vocabulary. No release binaries, accounts, cloud inference, telemetry, payments or analytics. The product name, app IDs and Apache 2.0 licensing choice are provisional until the first public release.
+
+## What you can try
+
+- **Instant** inserts the top match on lift. The keyboard never revisits that word on a later swipe.
+- **Pick** lets you choose among up to three matches before inserting anything. Tap the mode button to switch.
+- Hold a candidate in Pick to hide it for the session. Hold the mode button to restore the list. Hiding a word never affects literal tap typing.
+- If the trace has no suitable match, type the letters manually. For single-letter words, tap the key.
+
+### Why context matters
+
+The test suite synthesizes a single gesture halfway between two ideal paths. Each pair below uses identical coordinates in two different contexts.
+
+| First context | Prediction | Second context | Prediction |
+|---|---|---|---|
+| Bread | and | I trained my | abs |
+| Start of a sentence | yep | Dear | Terri |
+| The opportunity cost of the | money | I want to call my | mother |
+| Does anyone | else | A red | rose |
+
+These are engineering fixtures. The example phrases are present in the seed data. They demonstrate the mechanism, and say little about accuracy on unseen sentences or a person's thumb movements.
+
+## Get started
+
+| Area | What to run |
+|---|---|
+| Shared engine | From the repository root, run `make test` with Make and a C++17 compiler. `make sanitize` runs the same suite under AddressSanitizer and UndefinedBehaviorSanitizer. |
+| iOS | See [iOS setup](ios/README.md) for XcodeGen, Swift, the practice app and the keyboard extension. |
+| Android | See [Android setup](android/README.md) for Kotlin, Gradle, CMake, the practice app and input method service. |
+| GitHub | After the workflow reaches the default branch, manually run **Check native builds** in Actions to test both platforms and the engine. It uses read-only repository permissions, builds for the simulator and Android debug, and publishes nothing. |
+
+Keep the directory layout intact. Both mobile clients compile the same [C++ source](core/swipe.cpp) behind a narrow [C interface](core/swipe.h). iOS uses a bridging header. Android uses JNI. Platform code owns editing. The engine only returns candidate words.
+
+## How the experiment works
+
+1. Normalize the three rows to a ten-key-wide QWERTY grid. Resample each gesture into 32 points equally spaced by distance.
+2. Compare the path and endpoints against precomputed paths from the handwritten [word list](core/seeds.h). Discard impossible paths and vetoed candidates.
+3. Adjust the scores using coarse frequency groups and up to three preceding words from a small phrase table. Keep at most three results.
+4. Insert one result in a single operation if the current mode allows it. A new gesture cannot instruct the engine to edit old text. The host editor can still perform its own changes.
+
+## Limits and next milestone
+
+The 444 entries include a single-letter tap. This is a test vocabulary, far too small for normal use. There is no persistent learning, no undo of a whole swipe and no candidate strip after Instant commits. Neither platform has been built or tested on a real phone in this snapshot. The checked-in build workflow is also unverified.
+
+Next, validate mobile builds and measure real swipes on held-out phrases. Add a properly licensed English lexicon with a compact search index, local vocabulary and corrections, a persistent reversible block list, and one-tap correction at the cursor with a stale-text guard. Retain the zero automatic rewrites invariant in every mode. See [product and test plan](docs/plan.md).
+
+## Contributing
+
+Use synthetic phrases for bug reports. Include the OS, device class, mode, intended word, observed result, and when it changed. Please exclude actual messages, screenshots of private conversations, credentials, signing assets and personal swipe recordings. Add a failing test for the mistake and a counterexample where the competing word is correct.
+
+Source in this starter is offered under [Apache License 2.0](LICENSE). New data and models need documented provenance and redistribution terms before inclusion.

@@ -1,0 +1,156 @@
+// SPDX-License-Identifier: Apache-2.0
+#include "swipe.h"
+#include "seeds.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cctype>
+#include <cstdlib>
+#include <iostream>
+#include <limits>
+#include <random>
+#include <set>
+#include <sstream>
+#include <string>
+#include <vector>
+
+using Path = std::vector<float>;
+using namespace std;
+
+static int checks=0;
+void require(bool ok, const string& message) {
+    if (!ok) { cerr << "FAIL: " << message << '\n'; exit(1); }
+    ++checks;
+}
+
+Path trace(string word) {
+    const string rows[]={"qwertyuiop","asdfghjkl","zxcvbnm"};
+    Path result;
+    for(char c:word){
+        for(int i=0;i<3;++i){
+            size_t x=rows[i].find(char(tolower((unsigned char)c)));
+            if(x==string::npos) continue;
+            result.push_back((11.f-float(rows[i].size()))/2.f+float(x));
+            result.push_back(i+.5f);
+        }
+    }
+    return result;
+}
+
+// Interpolate pairs by physical distance. Both contexts receive the same
+// midpoint trace, so only the preceding text can explain a changed ranking.
+Path uniform(const Path& p) {
+    vector<float> steps{0};
+    for(size_t i=2;i<p.size();i+=2)
+        steps.push_back(steps.back()+hypot(p[i]-p[i-2],p[i+1]-p[i-1]));
+    Path r;
+    size_t j=1;
+    for(int i=0;i<=32;++i) {
+        float d = steps.back() * float(i)/32;
+        while(j+1<steps.size() && steps[j]<d) ++j;
+        float w=(d-steps[j-1])/(steps[j]-steps[j-1]);
+        for(size_t k=2*j;k<2*j+2;k++) r.push_back((1-w)*p[k-2]+w*p[k]);
+    }
+    return r;
+}
+
+Path between(string word,string other) {
+    Path a=uniform(trace(word)),b=uniform(trace(other));
+    for(size_t i=0;i<a.size();i++) a[i]=(a[i]+b[i])/2.f;
+    return a;
+}
+
+string rankWords(const Path& path, const string& before="", const string& veto="") {
+    char out[256]={};
+    int n=kb_rank_filtered(path.data(),int(path.size()/2),before.c_str(),veto.c_str(),out,256);
+    string s(out);
+    require(n<=3 && n==(s.empty()?0:1+count(s.begin(),s.end(),'\n')), "candidate count");
+    return s;
+}
+
+void expect(const Path& path, const string& before, string expected) {
+    string list=rankWords(path,before);
+    require(list.substr(0,list.find('\n'))==expected,before+" ___ expected "+expected+" got "+list);
+}
+
+int main() {
+    const auto financial=between("money","mother");
+    const auto reply=between("yep","terri");
+    const auto conjunction=between("and","abs");
+    const auto other=between("else","rose");
+    expect(financial,"What about the opportunity cost of the ","money");
+    expect(financial,"I want to call my ","mother");
+    expect(reply,"","yep");
+    expect(reply,"Dear ","Terri");
+    expect(conjunction,"bread ","and");
+    expect(conjunction,"I trained my ","abs");
+    expect(other,"Does anyone ","else");
+    expect(other,"A red ","rose");
+    expect(other,"a RED rose. How ","else");
+    expect(reply,"Dear. ","yep");
+    expect(trace("abs"),"","abs");
+    expect(trace("terri"),"","Terri");
+    expect(trace("mother"),"","mother");
+    expect(trace("rose"),"","rose");
+    expect(trace("one"),"","one");
+    expect(trace("two"),"one ","two");
+    expect(trace("three"),"one two ","three");
+    require(rankWords(reply,"Dear ","ABS\r\ntErRi").find("Terri")==string::npos,"per-call veto");
+    expect(reply,"Dear ","Terri");
+    require(rankWords(reply,"Dear ","Terrier").find("Terri")==0,"whole word filter");
+
+    const string example = "yep we talked about the opportunity cost of the money and everything else";
+    istringstream phrase(example);
+    string prefix,word;
+    while(phrase>>word) {
+        expect(trace(word),prefix,word);
+        prefix += word+" ";
+    }
+    // Geometry smoke test across the entire handwritten dictionary.
+    set<string> lexicon;
+    int top=0, included=0, total=0;
+    for(auto group:{seeds::frequent,seeds::common,seeds::occasional}) {
+        istringstream input(group);
+        while(input>>word) {
+            string folded=word;
+            transform(folded.begin(),folded.end(),folded.begin(),[](unsigned char c){return char(tolower(c));});
+            require(lexicon.insert(folded).second,"duplicate "+word);
+            if(word.size()<2) continue;
+            ++total;
+            const string matches=rankWords(trace(word));
+            top+=int(matches.substr(0,matches.find('\n'))==word);
+            included+=int(("\n"+matches+"\n").find("\n"+word+"\n")!=string::npos);
+        }
+    }
+    cout << lexicon.size()<<" seed entries. Perfect key-center paths, no prefix: "
+         <<top<<"/"<<total<<" first, "<<included<<"/"<<total<<" top three.\n";
+    require(included*100 >= total*99, "seed coverage");
+    const float qwerty[]={.5f,.5f,1.5f,.5f};
+    char buf[32]="x";
+    require(kb_rank(nullptr,2,"",buf,32)==0 && buf[0]==0,"null path");
+    require(kb_rank(qwerty,1025,nullptr,buf,32)==0,"excess count");
+    require(kb_rank(qwerty,2,"",nullptr,0)==0,"null output");
+    auto p=trace("money");
+    require(kb_rank(p.data(),5,nullptr,buf,1)==0 && buf[0]==0,"short buffer");
+    require(kb_rank(p.data(),5,nullptr,buf,6)==1 && string(buf)=="money","exact fit");
+    require(rankWords({1,1,1,1}).empty(),"zero length");
+    require(rankWords({1,1,1,numeric_limits<float>::quiet_NaN()}).empty(),"NaN");
+    require(rankWords({1,1,1,numeric_limits<float>::infinity()}).empty(),"infinity");
+    require(rankWords({-100,1,5,1}).empty(),"out of bounds");
+    mt19937 rng(413);
+    for(int trial=0; trial<500; ++trial){
+        Path randomPath;
+        int count=2+int(rng()%100);
+        for(int i=0; i<count; ++i) {
+            randomPath.push_back(float(rng()%1001)/100);
+            randomPath.push_back(float(rng()%301)/100);
+        }
+        int room=1+int(rng()%30);
+        array<char,33> out{};out.fill('X');
+        int n=kb_rank(randomPath.data(),count,"Hello",out.data(),room);
+        require(n>=0 && n<=3 && out[room]=='X' &&
+                find(out.begin(),out.begin()+room,0)!=out.begin()+room, "randomized bounds");
+    }
+    cout << "All "<<checks<<" checks passed. These are synthetic fixtures, not accuracy on human swipes.\n";
+}

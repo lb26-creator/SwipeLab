@@ -1,0 +1,64 @@
+// SPDX-License-Identifier: Apache-2.0
+import SwiftUI
+
+@main
+struct SwipeLabApp: App {
+    var body: some Scene {
+        WindowGroup { PracticeView() }
+    }
+}
+
+private struct PracticeView: View {
+    @State private var practice = ""
+    @State private var promptIndex = 0
+    @FocusState private var focused: Bool
+
+    private let prompts = [
+        "Yep, we talked about the opportunity cost of the money and everything else.",
+        "Does anyone else have time?",
+        "My abs are sore.",
+        "Call my mother.",
+        "She planted a rose.",
+        "Please ask Terri."
+    ]
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Practice") {
+                    Text(prompts[promptIndex]).font(.headline)
+                    TextEditor(text: $practice)
+                        .focused($focused)
+                        .autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
+                        .frame(minHeight: 94)
+                        .accessibilityLabel("Practice field")
+                    HStack {
+                        Button("Clear") { practice = "" }
+                            .disabled(practice.isEmpty)
+                        Spacer()
+                        Button("Next prompt") {
+                            promptIndex = (promptIndex + 1) % prompts.count
+                        }
+                    }
+                    .buttonStyle(.borderless)
+                }
+                Section("Enable the keyboard") {
+                    Text("In Settings, open General › Keyboard › Keyboards › Add New Keyboard and choose SwipeLab.")
+                    Text("Return to this field. Hold the globe key and choose SwipeLab.")
+                }
+                Section("How it works") {
+                    Text("Instant inserts a word when you lift your finger. Tap Instant to switch to Pick and choose from suggestions. Tap letters to spell any missing word.")
+                    Text("In Pick, hold a suggestion to hide it for this keyboard session. Hold Pick or Instant to restore all hidden words.")
+                    Text("This early build has a small English vocabulary. The extension works offline. This app keeps practice text in memory only.")
+                }
+            }
+            .navigationTitle("SwipeLab")
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    if focused { Button("Done") { focused = false } }
+                }
+            }
+        }
+    }
+}

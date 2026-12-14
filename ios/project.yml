@@ -1,0 +1,66 @@
+name: SwipeLab
+options:
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    CURRENT_PROJECT_VERSION: "1"
+    MARKETING_VERSION: "0.1.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    CODE_SIGN_STYLE: Automatic
+    # Edit this one value before signing on a device.
+    SWIPELAB_ID: org.example.swipelab
+targets:
+  SwipeLab:
+    type: application
+    platform: iOS
+    sources:
+      - Host
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: "$(SWIPELAB_ID)"
+    info:
+      path: Generated/Host-Info.plist
+      properties:
+        CFBundleDisplayName: SwipeLab
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+    dependencies:
+      - target: SwipeLabKeyboard
+        embed: true
+  SwipeLabKeyboard:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Keyboard
+      - path: ../core/swipe.cpp
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: "$(SWIPELAB_ID).keyboard"
+        SWIFT_OBJC_BRIDGING_HEADER: "$(SRCROOT)/Keyboard/Bridge.h"
+        CLANG_CXX_LANGUAGE_STANDARD: "c++17"
+        OTHER_LDFLAGS: "$(inherited) -lc++"
+        APPLICATION_EXTENSION_API_ONLY: "YES"
+        SKIP_INSTALL: "YES"
+    info:
+      path: Generated/Keyboard-Info.plist
+      properties:
+        CFBundleDisplayName: SwipeLab
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.keyboard-service
+          NSExtensionPrincipalClass: "$(PRODUCT_MODULE_NAME).KeyboardViewController"
+          NSExtensionAttributes:
+            IsASCIICapable: false
+            PrimaryLanguage: en-US
+            PrefersRightToLeft: false
+            RequestsOpenAccess: false
+schemes:
+  SwipeLab:
+    build:
+      targets:
+        SwipeLab: all
+    run:
+      config: Debug
