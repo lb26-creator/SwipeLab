@@ -12,7 +12,7 @@ concurrency:
 jobs:
   upload:
     if: github.ref == 'refs/heads/main'
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     environment: testflight
     timeout-minutes: 35
     steps:
