@@ -1,6 +1,8 @@
 name: Check native builds
 on:
   workflow_dispatch:
+  push:
+    branches: ['ci/native-builds']
 
 permissions:
   contents: read
@@ -31,6 +33,27 @@ jobs:
           xcodebuild -project SwipeLab.xcodeproj -scheme SwipeLab -configuration Debug \
             -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
 
+      - name: Build for iPhone and verify the embedded keyboard
+        working-directory: ios
+        run: |
+          xcodebuild -project SwipeLab.xcodeproj -scheme SwipeLab -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/device" \
+            CODE_SIGNING_ALLOWED=NO build
+          app="$RUNNER_TEMP/device/Build/Products/Release-iphoneos/SwipeLab.app"
+          test -x "$app/SwipeLab"
+          test -x "$app/PlugIns/SwipeLabKeyboard.appex/SwipeLabKeyboard"
+          mkdir -p "$RUNNER_TEMP/unsigned/Payload"
+          ditto "$app" "$RUNNER_TEMP/unsigned/Payload/SwipeLab.app"
+          cd "$RUNNER_TEMP/unsigned"
+          ditto -c -k --keepParent Payload ../SwipeLab-unsigned.ipa
+      - name: Save unsigned device package for signing
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ runner.temp }}/SwipeLab-unsigned.ipa
+          archive: false
+          retention-days: 7
+          if-no-files-found: error
+
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -53,3 +76,10 @@ jobs:
       - name: Build debug APK
         working-directory: android
         run: gradle --no-daemon :app:assembleDebug
+      - name: Save Android debug app
+        uses: actions/upload-artifact@v7
+        with:
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          archive: false
+          retention-days: 7
+          if-no-files-found: error
