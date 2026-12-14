@@ -10,8 +10,8 @@ settings:
     MARKETING_VERSION: "0.1.0"
     TARGETED_DEVICE_FAMILY: "1,2"
     CODE_SIGN_STYLE: Automatic
-    # Edit this one value before signing on a device.
-    SWIPELAB_ID: org.example.swipelab
+    # Both targets inherit the same app identifier prefix.
+    SWIPELAB_ID: io.github.lb26-creator.swipelab
 targets:
   SwipeLab:
     type: application
@@ -21,11 +21,24 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: "$(SWIPELAB_ID)"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     info:
       path: Generated/Host-Info.plist
       properties:
         CFBundleDisplayName: SwipeLab
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         UILaunchScreen: {}
+        ITSAppUsesNonExemptEncryption: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
     dependencies:
@@ -42,13 +55,14 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: "$(SWIPELAB_ID).keyboard"
         SWIFT_OBJC_BRIDGING_HEADER: "$(SRCROOT)/Keyboard/Bridge.h"
         CLANG_CXX_LANGUAGE_STANDARD: "c++17"
-        OTHER_LDFLAGS: "$(inherited) -lc++"
         APPLICATION_EXTENSION_API_ONLY: "YES"
         SKIP_INSTALL: "YES"
     info:
       path: Generated/Keyboard-Info.plist
       properties:
         CFBundleDisplayName: SwipeLab
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.keyboard-service
           NSExtensionPrincipalClass: "$(PRODUCT_MODULE_NAME).KeyboardViewController"

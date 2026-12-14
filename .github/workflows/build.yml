@@ -31,17 +31,17 @@ jobs:
         run: |
           xcodegen generate
           xcodebuild -project SwipeLab.xcodeproj -scheme SwipeLab -configuration Debug \
-            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/sim" build
+      - name: Install and launch the practice app on an available iPhone simulator
+        run: bash ios/ci/launch-simulator.sh
 
-      - name: Build for iPhone and verify the embedded keyboard
-        working-directory: ios
+      - name: Archive for iPhone and verify the embedded keyboard
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: bash ios/ci/archive.sh
+      - name: Package the unsigned archive
         run: |
-          xcodebuild -project SwipeLab.xcodeproj -scheme SwipeLab -configuration Release \
-            -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/device" \
-            CODE_SIGNING_ALLOWED=NO build
-          app="$RUNNER_TEMP/device/Build/Products/Release-iphoneos/SwipeLab.app"
-          test -x "$app/SwipeLab"
-          test -x "$app/PlugIns/SwipeLabKeyboard.appex/SwipeLabKeyboard"
+          app="$RUNNER_TEMP/SwipeLab.xcarchive/Products/Applications/SwipeLab.app"
           mkdir -p "$RUNNER_TEMP/unsigned/Payload"
           ditto "$app" "$RUNNER_TEMP/unsigned/Payload/SwipeLab.app"
           cd "$RUNNER_TEMP/unsigned"
