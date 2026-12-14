@@ -36,7 +36,7 @@ jobs:
   ios:
     # Validate the unsigned build on the same runner family as TestFlight.
     runs-on: macos-26-intel
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -46,7 +46,11 @@ jobs:
           mkdir -p build
           swiftc -swift-version 5 ios/Keyboard/SwipeEditor.swift ios/Tests/main.swift -o build/ios-editor-tests
           ./build/ios-editor-tests
+      - name: Start simulator migration while building
+        run: bash ios/ci/launch-simulator.sh --boot
       - run: command -v xcodegen || brew install xcodegen
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
       - name: Build simulator app and keyboard
         working-directory: ios
         run: |
@@ -75,7 +79,7 @@ jobs:
           if-no-files-found: error
 
       - name: Install and launch the practice app on an available iPhone simulator
-        timeout-minutes: 8
+        timeout-minutes: 18
         run: bash ios/ci/launch-simulator.sh
 
   android:
