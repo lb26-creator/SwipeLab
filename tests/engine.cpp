@@ -75,6 +75,31 @@ void expect(const Path& path, const string& before, string expected) {
     require(list.substr(0,list.find('\n'))==expected,before+" ___ expected "+expected+" got "+list);
 }
 
+// Reproduce first-choice sensitivity using only constructed paths. These
+// probes document the seed scorer separately from the frozen 460-row fixture.
+static void checkFirstChoices() {
+    const Path edge={3.4f,1.1f,8.1f,.9f,2.1f,.5f,1.8f,1.9f};
+    expect(edge,"What ","does");
+    expect(edge,"","this");
+    expect(edge,"What? ","this");
+
+    // Keep O-T-H-E-R fixed. With a centered M the first word wins even
+    // without a trailing space, as in successive Instant insertions.
+    auto path=trace("mother");
+    expect(path,"call my","mother");
+    expect(trace("other"),"call my","other"); // e.g. "call my other number"
+
+    // Move only the first point 60%, then 70%, of the way from M to O.
+    // A contextual rescue and a miss with the target still selectable.
+    path[0]=8.30f; path[1]=1.30f;
+    expect(path,"my ","other");
+    expect(path,"call my","mother");
+    expect(path,"call my ","mother");
+    path[0]=8.35f; path[1]=1.10f;
+    require(rankWords(path,"call my")=="other\nmother\noffer",
+            "seed edge should retain mother as the second choice");
+}
+
 // Each case has a stable name and the complete ordered result from the public
 // API. Reject missing, extra and reordered rows as well as altered candidates.
 class SeedReference {
@@ -117,6 +142,7 @@ int main(int argc,char** argv) {
         return 2;
     }
     SeedReference reference;
+    checkFirstChoices();
     const auto financial=between("money","mother");
     const auto reply=between("yep","terri");
     const auto conjunction=between("and","abs");
