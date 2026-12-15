@@ -15,20 +15,22 @@ c++ -std=c++17 -O2 -Icore core/rerank.cpp build/host.o -o build/host
 
 [The caller](../examples/host.c) slightly favors “money” over “mother.” Passing no context preserves that choice. “The opportunity cost of the” also favors “money.” With “I want to call my” the same shortlist favors “mother.” A stronger host preference can outweigh the context evidence. Both phrases occur in the seed examples. This demonstrates interoperability only.
 
-- The caller supplies 1–64 allowed candidates. Lower costs are better. Ties retain host order. A null prefix disables context and an empty prefix represents a known sentence start. Unknown words remain eligible. The prototype matches English ASCII words and gives no special boost to unrecognized forms.
+- The caller supplies 1–64 allowed candidates. Lower costs are better. Ties retain host order. A null prefix disables context and an empty prefix represents a known sentence start. The host must send valid UTF-8 for the entire prefix and every candidate, including candidates beyond the display limit. Invalid input returns zero and leaves the output unchanged. Unknown words remain eligible. The prototype matches English ASCII words and gives no special boost to unrecognized forms.
 - A host must decide which candidates may be shown, scale its own costs and handle fallback on error. The seed adjustment is a heuristic. It has no calibrated probability, personalization or automatic insertion policy.
 - For an eventual comparative study, freeze the host list per gesture. Compare host-only and reranked order using unseen, consented tasks. Count missing intended candidates separately. If a host cannot expose its shortlist, compare end-to-end behavior only. The demo cannot intercept or modify the system keyboard.
+
+The [standalone tests](../tests/rerank.cpp) preserve known mistakes as well as successes. On a constructed shortlist, the sentence-start adjustment promotes “this” over “does.” With a second list, “save the” promotes “money” from fourth but “spend my” incorrectly favors “mother.” These are examples of first-choice ranking. A later change to a committed word is a separate editing failure. Keep both kinds of observations separate when testing on hardware.
 
 ## Reproduce the tests
 
 ```sh
-python3 tools/verify_inputs.py
+make check-inputs
 make test
 make check-reference
 make sanitize
 ```
 
-[The fixture guide](../tests/fixtures/README.md) explains the 460 ordered cases and the intentionally failing comparison. CI selects GNU C++ 13 on Ubuntu 24.04 and logs the actual version. Keep old fixtures when testing a different lexicon. Update the [input lock](../lexicon/sources.lock) only with a reviewed source change. The lock covers two prototype inputs. It does not clear new vocabulary sources or replace a distribution rights review.
+[The fixture guide](../tests/fixtures/README.md) explains the 460 ordered cases and the intentionally failing comparison. CI selects GNU C++ 13 on Ubuntu 24.04 and logs the actual version. Keep old fixtures when testing a different lexicon. Python 3 checks the [input lock](../lexicon/sources.lock) and accompanying documents when running the test, reference and sanitizer targets. The [source register](../lexicon/README.md) records outstanding reviews.
 
 Both mobile clients keep production ranking synchronous. Their native tests use delayed fake results against the same editor adapters used by the keyboards. Inspect requested edits in addition to the final document.
 

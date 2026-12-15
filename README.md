@@ -32,7 +32,7 @@ These are engineering fixtures. The example phrases are present in the seed data
 
 | Area | What to run |
 |---|---|
-| Shared engine | From the repository root, run `make test` with Make and a C++17 compiler. `make sanitize` runs the same suite under AddressSanitizer and UndefinedBehaviorSanitizer. |
+| Shared engine | From the repository root, run `make test` with Make, Python 3 and a C++17 compiler. `make sanitize` runs the same engine suite under AddressSanitizer and UndefinedBehaviorSanitizer. |
 | iOS | See [iOS setup](ios/README.md) for XcodeGen, Swift, the practice app and the keyboard extension. |
 | Android | See [Android setup](android/README.md) for Kotlin, Gradle, CMake, the practice app and input method service. |
 | GitHub | Run **Check native builds** manually or push to `ci/native-builds`. It tests the engine, builds the iOS simulator host and device archive, and saves an unsigned IPA and Android debug APK for seven days. Apple signing is a separate manual workflow. |
