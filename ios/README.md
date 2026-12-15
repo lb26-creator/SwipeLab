@@ -43,7 +43,7 @@ swiftc -swift-version 5 ios/Keyboard/SwipeEditor.swift ios/Tests/main.swift -o b
 
 The test host records each insertion and the resulting text. A delayed ranker exercises duplicate callbacks, out-of-order Pick results and stale buttons against the same Swift adapter the extension uses. This test needs no signing, UIKit, model or phone.
 
-SwipeLab checks a document identifier and bounded text on both sides of the cursor. If text is selected or the proxy reports a nonempty field without visible context, use literal entry instead. An empty field can have no surrounding context. The proxy does not give the extension an atomic edit transaction. Keep the hardware checks below to catch differences in how host apps report changes.
+SwipeLab checks a document identifier, the byte lengths of the context the proxy exposes and the exact UTF-8 bytes of bounded text on both sides of the cursor. If text is selected or the proxy reports a nonempty field without visible context, use literal entry instead. An empty field can have no surrounding context. A proxy can truncate both sides to identical windows in repeated text. Selection callbacks remain necessary, and the proxy does not give the extension an atomic edit transaction. Keep the hardware checks below to catch differences in how host apps report changes.
 
 ## Device checks
 

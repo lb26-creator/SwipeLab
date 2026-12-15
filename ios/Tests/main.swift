@@ -166,3 +166,44 @@ test("iOS lifecycle and bounded context") { r in
     precondition(r.deliver(token, []) == .noMatch)
     precondition(r.deliver(token) == .ignored && r.host.operations.isEmpty)
 }
+
+test("iOS repeated text and delayed cursor notification") { r in
+    r.host.before = String(repeating: "a", count: 130)
+    r.host.after = String(repeating: "a", count: 18)
+    let original = r.host.text
+    let first = r.start()
+    // Move one position without notifying the editor. The retained windows
+    // are identical on both sides, even though the visible lengths changed.
+    r.host.before = String(repeating: "a", count: 131)
+    r.host.after = String(repeating: "a", count: 17)
+    precondition(r.host.text == original && r.deliver(first) == .invalidated)
+    let pick = r.start(instant: false)
+    precondition(r.deliver(pick) == .choices(["money", "mother"]))
+    r.host.after = String(repeating: "a", count: 18)
+    precondition(r.choose(pick, "money") == .invalidated)
+    precondition(!r.editor.isPending && r.host.operations.isEmpty)
+}
+
+test("iOS equivalent Unicode with changed bytes") { r in
+    r.host.before = "\u{00E9}e\u{301}"
+    let first = r.start()
+    // Both strings contain two identical-looking letters and five UTF-8 bytes.
+    r.host.before = "e\u{301}\u{00E9}"
+    precondition(r.deliver(first) == .invalidated && r.host.operations.isEmpty)
+    let fresh = r.start()
+    precondition(r.deliver(fresh) == .inserted && r.host.operations == [" money"])
+}
+
+test("iOS wrong first choice stays committed after another gesture") { r in
+    // Supply a mistaken first choice directly. This tests edit permissions,
+    // independent of how the ranker generated the shortlist.
+    r.host.before = ""
+    r.host.after = ""
+    r.host.hasText = false
+    let first = r.start(shifted: true)
+    precondition(r.deliver(first, ["this", "does"]) == .inserted && r.host.text == "This")
+    let second = r.start()
+    precondition(r.deliver(first, ["does"]) == .ignored)
+    precondition(r.deliver(second, ["works"]) == .inserted)
+    precondition(r.host.operations == ["This", " works"] && r.host.text == "This works")
+}

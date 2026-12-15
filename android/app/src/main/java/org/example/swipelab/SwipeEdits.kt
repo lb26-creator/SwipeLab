@@ -1,6 +1,22 @@
 // SPDX-License-Identifier: Apache-2.0
 package org.example.swipelab
 
+/** EditorInfo describes the start of input. A view can be shown again in the
+ * same session after a more recent selection or composition update. */
+internal class SwipeSelection(start: Int = -1, end: Int = -1) {
+    private var position = -1
+    var viewEligible = false
+    val cursor: Int get() = if (viewEligible) position else -1
+
+    init { update(start, end, -1, -1) }
+
+    fun update(start: Int, end: Int, composingStart: Int, composingEnd: Int): Boolean {
+        val previous = position
+        position = if (start >= 0 && start == end && composingStart < 0 && composingEnd < 0) start else -1
+        return position != previous
+    }
+}
+
 /** UI-thread adapter. The ranker can supply words, never a range or edit.
  * A null snapshot means the host cannot currently authorize a swipe. */
 internal class SwipeEdits<C : Any>(

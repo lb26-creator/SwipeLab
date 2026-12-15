@@ -9,14 +9,17 @@ import org.junit.Test
 class SwipeEditsTest {
     private class RecordingEditor {
         var connection = Any()
+        var connected = true
         var prefix = "I want"
-        var cursor = prefix.length
-        var eligible = true
+        var selection = SwipeSelection(prefix.length, prefix.length).apply { viewEligible = true }
         var accept = true
         val calls = mutableListOf<Pair<Any, String>>()
         var duringInsert: () -> Unit = {}
 
-        fun snapshot() = if (eligible) SwipeEdits.Anchor(connection, cursor, prefix) else null
+        fun snapshot(): SwipeEdits.Anchor<Any>? {
+            val cursor = selection.cursor
+            return if (connected && cursor >= 0) SwipeEdits.Anchor(connection, cursor, prefix) else null
+        }
         fun insert(target: Any, text: String): Boolean {
             calls += target to text
             duringInsert()
@@ -61,7 +64,7 @@ class SwipeEditsTest {
 
     @Test fun e03CursorMoveWithIdenticalPrefixInvalidatesPick() {
         val shown = ranker.finish(ranker.start(false), "to") as SwipeEdits.Choices
-        editor.cursor++
+        editor.selection.update(7, 7, -1, -1)
         assertSame(SwipeEdits.Unavailable, edits.pick(shown, 0))
         assertNull(edits.choices)
         assertEquals(0, editor.calls.size)
@@ -118,14 +121,76 @@ class SwipeEditsTest {
     }
 
     @Test fun unknownOrIneligibleStateFailsClosed() {
-        editor.cursor = -1
+        editor.selection.update(-1, -1, -1, -1)
         assertNull(edits.begin(true))
-        editor.cursor = 6
+        editor.selection.update(6, 6, -1, -1)
         val id = ranker.start(true)
-        editor.eligible = false
+        editor.selection.viewEligible = false
         assertSame(SwipeEdits.Unavailable, ranker.finish(id, "to"))
         assertNull(edits.begin(false))
         assertEquals(0, editor.calls.size)
+    }
+
+    @Test fun showingViewDoesNotRestoreAnOldCursorOverSelectedText() {
+        val selection = editor.selection
+        selection.viewEligible = false
+        selection.update(6, 10, -1, -1)
+        selection.viewEligible = true
+        assertNull(edits.begin(true))
+        assertNull(edits.begin(false))
+        selection.update(6, 6, -1, -1)
+        val id = ranker.start(true)
+        selection.update(10, 6, -1, -1)
+        assertSame(SwipeEdits.Unavailable, ranker.finish(id, "to"))
+        assertEquals(0, editor.calls.size)
+    }
+
+    @Test fun compositionBlocksPickEvenWithAnUnchangedCursorAndReopenedView() {
+        val shown = ranker.finish(ranker.start(false), "to") as SwipeEdits.Choices
+        val selection = editor.selection
+        selection.update(6, 6, 2, 6)
+        assertSame(SwipeEdits.Unavailable, edits.pick(shown, 0))
+        selection.viewEligible = false
+        selection.viewEligible = true
+        assertNull(edits.begin(false))
+        selection.update(6, 6, -1, -1)
+        assertSame(SwipeEdits.Ignored, edits.pick(shown, 0))
+        assertEquals(0, editor.calls.size)
+        assertSame(SwipeEdits.Inserted, ranker.finish(ranker.start(true), "to"))
+    }
+
+    @Test fun restartedInputOnSameConnectionNeedsANewGesture() {
+        val id = ranker.start(true)
+        edits.cancel()
+        editor.selection = SwipeSelection(6, 6)
+        assertEquals(-1, editor.selection.cursor)
+        editor.selection.viewEligible = true
+        assertSame(SwipeEdits.Ignored, ranker.finish(id, "to"))
+        assertEquals(0, editor.calls.size)
+        assertSame(SwipeEdits.Inserted, ranker.finish(ranker.start(true), "to"))
+    }
+
+    @Test fun connectionLossInvalidatesPendingResultsEvenIfTheSameConnectionReturns() {
+        val id = ranker.start(true)
+        editor.connected = false
+        assertSame(SwipeEdits.Unavailable, ranker.finish(id, "to"))
+        editor.connected = true
+        assertSame(SwipeEdits.Ignored, ranker.finish(id, "to"))
+        val shown = ranker.finish(ranker.start(false), "to") as SwipeEdits.Choices
+        editor.connected = false
+        assertSame(SwipeEdits.Unavailable, edits.pick(shown, 0))
+        editor.connected = true
+        assertSame(SwipeEdits.Ignored, edits.pick(shown, 0))
+        assertEquals(0, editor.calls.size)
+    }
+
+    @Test fun rejectedPickCannotRetry() {
+        editor.accept = false
+        val shown = ranker.finish(ranker.start(false), "to", "too") as SwipeEdits.Choices
+        assertSame(SwipeEdits.Rejected, edits.pick(shown, 1))
+        assertNull(edits.choices)
+        assertSame(SwipeEdits.Ignored, edits.pick(shown, 0))
+        assertEquals(listOf(editor.connection to " too"), editor.calls)
     }
 
     @Test fun rejectedCommitConsumesTheRequestWithoutRetry() {
@@ -138,7 +203,7 @@ class SwipeEditsTest {
 
     @Test fun noMatchNeverEditsAndEmptyFieldAddsNoSpace() {
         editor.prefix = ""
-        editor.cursor = 0
+        editor.selection.update(0, 0, -1, -1)
         val id = ranker.start(true)
         assertSame(SwipeEdits.NoMatch, ranker.finish(id, " "))
         assertSame(SwipeEdits.Ignored, ranker.finish(id, "to"))

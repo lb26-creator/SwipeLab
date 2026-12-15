@@ -31,8 +31,7 @@ class SwipeService : InputMethodService() {
     private var instant = true
     private var symbols = false
     private var shift = false
-    private var eligible = false
-    private var cursor = -1
+    private var selection = SwipeSelection()
     private val edits = SwipeEdits(::snapshot) { connection, text -> connection.commitText(text, 1) }
     private lateinit var grid: LetterGrid
     private lateinit var mode: Button
@@ -160,7 +159,7 @@ class SwipeService : InputMethodService() {
             it.setOnClickListener(null)
             it.setOnLongClickListener(null)
         }
-        val canSwipe = eligible && cursor >= 0 && !symbols
+        val canSwipe = selection.cursor >= 0 && !symbols
         grid.swipeEnabled = canSwipe
         mode.isEnabled = canSwipe
         mode.text = if (instant) "Instant" else "Pick"
@@ -188,10 +187,11 @@ class SwipeService : InputMethodService() {
     }
 
     private fun snapshot(): SwipeEdits.Anchor<InputConnection>? {
+        val cursor = selection.cursor
         if (cursor < 0 || !grid.swipeEnabled || !allowed(currentInputEditorInfo)) return null
         val connection = currentInputConnection ?: return null
         val prefix = connection.getTextBeforeCursor(128, 0)?.toString()?.takeLast(128) ?: return null
-        if (connection !== currentInputConnection) return null
+        if (connection !== currentInputConnection || cursor != selection.cursor) return null
         return SwipeEdits.Anchor(connection, cursor, prefix)
     }
 
@@ -240,9 +240,8 @@ class SwipeService : InputMethodService() {
         }
     }
 
-    private fun begin(info: EditorInfo?) {
-        eligible = allowed(info)
-        cursor = if (info != null && info.initialSelStart == info.initialSelEnd) info.initialSelStart else -1
+    private fun resetView(eligible: Boolean = false) {
+        selection.viewEligible = eligible
         shift = false
         symbols = false
         if (::grid.isInitialized) grid.invalidateStroke()
@@ -251,33 +250,33 @@ class SwipeService : InputMethodService() {
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
-        begin(attribute)
+        selection = SwipeSelection(attribute?.initialSelStart ?: -1, attribute?.initialSelEnd ?: -1)
+        resetView()
     }
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
-        begin(info)
+        resetView(allowed(info))
     }
 
     override fun onUpdateSelection(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int,
                                    newSelEnd: Int, candidatesStart: Int, candidatesEnd: Int) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
-        val ok = newSelStart >= 0 && newSelStart == newSelEnd && candidatesStart < 0 && candidatesEnd < 0
-        val next = if (ok) newSelStart else -1
-        if (cursor != next || oldSelStart != newSelStart || oldSelEnd != newSelEnd) {
-            cursor = next
+        val changed = selection.update(newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        if (changed || oldSelStart != newSelStart || oldSelEnd != newSelEnd) {
             if (::grid.isInitialized) grid.invalidateStroke()
             clearPending()
         }
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
-        begin(null)
+        resetView()
         super.onFinishInputView(finishingInput)
     }
 
     override fun onFinishInput() {
-        begin(null)
+        selection = SwipeSelection()
+        resetView()
         super.onFinishInput()
     }
 

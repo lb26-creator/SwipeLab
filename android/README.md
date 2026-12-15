@@ -19,7 +19,7 @@ Alternatively, generate a wrapper locally with `gradle wrapper --gradle-version 
 
 ## Editor contract tests
 
-`gradle --no-daemon :app:testDebugUnitTest` runs the JVM tests without an emulator. The service delegates authorization to `SwipeEdits.kt`. The test supplies a delayed ranker and an editor that records each requested insertion. E01–E07 cover Instant, explicit Pick, cursor and field changes, cancellation, duplicate delivery and out-of-order choices. Additional cases check a changed prefix, unknown state, a rejected insertion and no match.
+`gradle --no-daemon :app:testDebugUnitTest` runs the JVM tests without an emulator. The service delegates authorization to `SwipeEdits.kt`. The test supplies a delayed ranker and an editor that records each requested insertion. E01–E07 cover Instant, explicit Pick, cursor and field changes, cancellation, duplicate delivery and out-of-order choices. Additional cases check changed prefixes, unknown state, selection and composition across view changes, input restart, connection loss, rejected insertions in both modes and no match.
 
 Both modes recheck the eligible connection, reported cursor and bounded text prefix before acting. An unavailable prefix blocks the swipe. A rejected insert is never retried automatically. The host can still change text between verification and insertion. Validate selection, composition and input callbacks on a device. Ranking remains synchronous. The delayed test double exercises invalidation and does not implement a queue.
 
@@ -33,7 +33,7 @@ Both modes recheck the eligible connection, reported cursor and bounded text pre
 ## Checks before release
 
 - In airplane mode, swipe the displayed sample, add words and punctuation and wait. Earlier words should stay unchanged. Test ordinary sentences about a mother, a rose or a workout too.
-- Try swiping a word in Pick and moving the cursor, selecting text, switching apps or dismissing the keyboard. Pending choices should clear. Verify swipe suggestions stay disabled when text is selected.
+- Try swiping a word in Pick and moving the cursor, selecting text, switching apps or dismissing the keyboard. Pending choices should clear. Select a word, hide the keyboard and reopen it with the selection intact. Swipe suggestions should stay disabled until the selection collapses and composition ends.
 - Hold a suggestion, repeat its swipe and verify it disappears. Hold the mode button, repeat and verify it returns. Literal taps should always allow that spelling.
 - Use synthetic input only. Check password and number fields show **Tap keys only**. Check long messages, rotation, keyboard switching, TalkBack, accidental touches and deletion. Switch back to your everyday keyboard afterward.
 

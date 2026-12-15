@@ -9,6 +9,8 @@ final class SwipeEditor {
         let document: UUID
         let before: String?
         let after: String?
+        private let beforeByteCount: Int?
+        private let afterByteCount: Int?
 
         init?(document: UUID, hasText: Bool, selection: String?,
               before: String?, after: String?) {
@@ -18,8 +20,22 @@ final class SwipeEditor {
             let visibleText = before?.isEmpty == false || after?.isEmpty == false
             guard visibleText == hasText else { return nil }
             self.document = document
+            // A cursor move in repeated text can leave both windows unchanged.
+            // Keep the lengths the proxy exposed, without retaining more text.
+            beforeByteCount = before?.utf8.count
+            afterByteCount = after?.utf8.count
             self.before = before.map { String($0.suffix(128)) }
             self.after = after.map { String($0.prefix(16)) }
+        }
+
+        static func == (lhs: Anchor, rhs: Anchor) -> Bool {
+            // Swift String equality accepts canonically equivalent spellings.
+            // Revalidate the actual bytes of the retained editor context.
+            lhs.document == rhs.document &&
+                lhs.beforeByteCount == rhs.beforeByteCount &&
+                lhs.afterByteCount == rhs.afterByteCount &&
+                (lhs.before ?? "").utf8.elementsEqual((rhs.before ?? "").utf8) &&
+                (lhs.after ?? "").utf8.elementsEqual((rhs.after ?? "").utf8)
         }
     }
 
