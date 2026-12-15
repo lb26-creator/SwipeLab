@@ -48,6 +48,27 @@ int main() {
     check(kb_rerank(mixed, 3, "call my ", out, 2) == 2 &&
           out[0].source_index == 0 && out[1].source_index == 1 &&
           out[2].source_index == 99, "unknown spelling, host evidence, stable ties and capacity");
+    // Same synthetic costs, different context. Record both a rescue from
+    // below the display cutoff and a known error without tuning the model.
+    const kb_candidate four[] = {
+        {"lift", 0.f}, {"more", 0.1f}, {"mother", 0.2f}, {"money", 0.3f}
+    };
+    check(kb_rerank(four, 4, nullptr, out, 4) == 4 && out[3].source_index == 3,
+          "money starts fourth");
+    check(kb_rerank(four, 4, "save the ", out, 1) == 1 && out[0].source_index == 3,
+          "rank all candidates before limiting displayed results");
+    check(kb_rerank(four, 4, "I want to call my ", out, 1) == 1 && out[0].source_index == 2,
+          "known phrase favors mother");
+    check(kb_rerank(four, 4, "I want to spend my ", out, 1) == 1 && out[0].source_index == 2,
+          "seed limitation: spend my also picks mother");
+    // Rounded costs from a constructed D-O-E-S path. No device data.
+    const kb_candidate edge[] = {{"does", 0.911635f}, {"roses", 0.9209f}, {"this", 1.02002f}};
+    check(kb_rerank(edge, 3, nullptr, out, 3) == 3 && out[0].source_index == 0,
+          "without context the synthetic edge favors does");
+    check(kb_rerank(edge, 3, "", out, 3) == 3 && out[0].source_index == 2 &&
+          out[1].source_index == 0, "seed limitation: sentence start flips does to this");
+    check(kb_rerank(edge, 3, "What ", out, 3) == 3 && out[0].source_index == 0,
+          "same costs inside a sentence");
     kb_candidate many[64];
     for (auto& item : many) item = {"hostWord", 1.f};
     check(kb_rerank(many, 64, "", out, 64) == 64 && out[63].source_index == 63, "full list");
@@ -55,6 +76,11 @@ int main() {
           kb_rerank(pair, 0, "", out, 1) == 0 && kb_rerank(pair, 2, "", nullptr, 1) == 0 &&
           kb_rerank(pair, 2, "", out, 0) == 0, "invalid buffers or lengths");
     const std::string longKey(129, 'a');
+    const std::string atLimit = std::string(124, 'a') + u8"🙂";
+    const kb_candidate valid[] = {{atLimit.c_str(), 0}, {u8"東京", 0}, {u8"can't", 0}};
+    const std::string splitWindow = std::string(u8"🙂") + std::string(254, ' ');
+    check(kb_rerank(valid, 3, splitWindow.c_str(), out, 3) == 3 && out[0].source_index == 0,
+          "128-byte token and valid prefix split by the context window");
     const kb_candidate invalid[] = {
         {nullptr, 0}, {"", 0}, {"two words", 0}, {"x\ny", 0}, {longKey.c_str(), 0},
         {"a", -1}, {"b", std::numeric_limits<float>::infinity()},
@@ -66,6 +92,16 @@ int main() {
         check(kb_rerank(list, 2, "test ", out, 1) == 0 &&
               out[0].source_index == 73 && out[0].adjusted_cost == 1.f &&
               out[0].context_boost == 2.f, "atomic rejection");
+    }
+    for (const char* malformed : {"\x80", "\xc0\x80", "\xc2", "\xe0\x80\x80", "\xe2\x82",
+                                   "\xed\xa0\x80", "\xf0\x80\x80\x80", "\xf0\x9f\x99",
+                                   "\xf4\x90\x80\x80", "\xf5\x80\x80\x80", "x\xe2!y"}) {
+        const kb_candidate list[] = {pair[0], {malformed, 1.f}};
+        out[0] = {73, 1.f, 2.f};
+        check(kb_rerank(list, 2, "test ", out, 1) == 0 && out[0].source_index == 73,
+              "malformed UTF-8 after the display cutoff");
+        check(kb_rerank(pair, 2, malformed, out, 1) == 0 && out[0].source_index == 73,
+              "malformed UTF-8 in prefix");
     }
     std::cout << checks << " standalone reranking checks passed (seed examples only).\n";
 }
