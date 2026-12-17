@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "rerank.h"
-#include "context.h"
+#include "scoring.h"
 
 #include <array>
 #include <cmath>
@@ -36,6 +36,7 @@ extern "C" int kb_rerank(const kb_candidate* candidates, int count, const char* 
         const std::string_view context(prefix ? prefix : "");
         if (!validUtf8(context)) return 0;
         const auto history = prefix ? swipelab::preceding(context) : swipelab::History{};
+        const swipelab::Scoring scoring(history);
         std::array<kb_result, limit> ranked{};
         for (int i = 0; i < count; ++i) {
             const auto& item = candidates[i];
@@ -49,7 +50,7 @@ extern "C" int kb_rerank(const kb_candidate* candidates, int count, const char* 
             }
             if (!validUtf8(key)) return 0;
             const auto* evidence = prefix ? swipelab::lookup(key) : nullptr;
-            const float boost = evidence ? evidence->boost(history) : 0.f;
+            const float boost = prefix ? scoring.boost(key,evidence) : 0.f;
             ranked[i] = {i, item.cost - boost, boost};
         }
         std::sort(ranked.begin(), ranked.begin() + count, [](kb_result a, kb_result b) {

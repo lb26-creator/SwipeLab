@@ -59,14 +59,26 @@ int main() {
           "rank all candidates before limiting displayed results");
     check(kb_rerank(four, 4, "I want to call my ", out, 1) == 1 && out[0].source_index == 2,
           "known phrase favors mother");
+#ifdef SWIPELAB_SEED_ONLY
     check(kb_rerank(four, 4, "I want to spend my ", out, 1) == 1 && out[0].source_index == 2,
           "seed limitation: spend my also picks mother");
+#else
+    check(kb_rerank(four, 4, "I want to spend my ", out, 1) == 1 && out[0].source_index == 3,
+          "verb and determiner backoff favors money");
+    check(kb_rerank(four, 4, "I want to spend. My ", out, 1) == 1 && out[0].source_index == 2,
+          "do not borrow a verb across a full stop");
+#endif
     // Rounded costs from a constructed D-O-E-S path. No device data.
     const kb_candidate edge[] = {{"does", 0.911635f}, {"roses", 0.9209f}, {"this", 1.02002f}};
     check(kb_rerank(edge, 3, nullptr, out, 3) == 3 && out[0].source_index == 0,
           "without context the synthetic edge favors does");
+#ifdef SWIPELAB_SEED_ONLY
     check(kb_rerank(edge, 3, "", out, 3) == 3 && out[0].source_index == 2 &&
           out[1].source_index == 0, "seed limitation: sentence start flips does to this");
+#else
+    check(kb_rerank(edge, 3, "", out, 3) == 3 && out[0].source_index == 0,
+          "start count cannot overturn a clear lead");
+#endif
     check(kb_rerank(edge, 3, "What ", out, 3) == 3 && out[0].source_index == 0,
           "same costs inside a sentence");
     kb_candidate many[64];
@@ -103,5 +115,5 @@ int main() {
         check(kb_rerank(pair, 2, malformed, out, 1) == 0 && out[0].source_index == 73,
               "malformed UTF-8 in prefix");
     }
-    std::cout << checks << " standalone reranking checks passed (seed examples only).\n";
+    std::cout << checks << " standalone reranking checks passed.\n";
 }

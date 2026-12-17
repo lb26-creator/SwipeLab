@@ -1,12 +1,14 @@
 # Prototype input register
 
-The [lock](sources.lock) records the only two inputs admitted to the prototype checks. The repository's [NOTICE](../NOTICE) describes the origin of the seed material. Preserve it and [LICENSE](../LICENSE) with the source. The release reviewer is unassigned. No entry has approval for a production vocabulary, distribution in a release pack or transfer to another party.
+The [lock](sources.lock) records the inputs admitted to the prototype checks. The repository's [NOTICE](../NOTICE) describes the origin of the seed material. Preserve it and [LICENSE](../LICENSE) with the source. The release reviewer is unassigned. No entry has approval for a production vocabulary, distribution in a release pack or transfer to another party.
 
 | Input | Source and version | Current use | Open review |
 |---|---|---|---|
 | English spellings and three prior groups | `core/seeds.h` at `a1edaa19` | Prototype recognition and tests | Verify authorship, coverage and notices |
 | Phrase evidence | Handwritten examples in the same file | Prototype context scoring | Verify origin separately from spelling data |
 | Ordered output fixture | `tests/fixtures/seed-v1.tsv` generated from the same baseline, [reproduction notes](../tests/fixtures/README.md) | Regression tests only | Exclude from training, runtime and independent evaluation |
+
+The context experiment also locks the handwritten rules in `core/grammar.h` and `core/semantic.h` for prototype use and `tests/fixtures/context-v2.tsv` for regression only. No release approval applies.
 
 ## Proposed inputs outside the lock
 

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Verify the two prototype inputs and their accompanying documents offline."""
+"""Verify prototype inputs and their accompanying documents offline."""
 import hashlib
 import json
 from pathlib import Path
@@ -27,6 +27,9 @@ def verify(lock, root=ROOT):
     expected = {
         "core/seeds.h": ("prototype", "pending"),
         "tests/fixtures/seed-v1.tsv": ("regression", "test-only"),
+        "core/semantic.h": ("prototype", "pending"),
+        "core/grammar.h": ("prototype", "pending"),
+        "tests/fixtures/context-v2.tsv": ("regression", "test-only"),
     }
     for item in lock["inputs"]:
         name = item["path"]

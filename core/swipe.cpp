@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "swipe.h"
-#include "context.h"
+#include "scoring.h"
+#include "geometry.h"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <cstring>
 #include <string>
 #include <string_view>
@@ -54,14 +56,72 @@ bool resample(const std::vector<Point>& input, Curve& curve) {
 }
 
 struct Entry {
-    std::string display;
+    std::string display, normalized;
     float prior;
     Curve shape;
     const swipelab::Evidence* context;
 };
 
-std::vector<Entry> vocabulary() {
-    std::vector<Entry> table;
+// A bit identifies one entry in original insertion order. Intersecting the
+// two sets before visiting entries avoids loading curves outside either
+// endpoint radius and preserves the scan order even for equal costs.
+struct Vocabulary {
+    using Mask = std::uint64_t;
+    struct Block {
+        std::array<Mask,26> starts{}, ends{};
+    };
+    std::vector<Entry> entries;
+    std::vector<Block> blocks;
+    std::array<Point,26> keys{};
+
+    Vocabulary() {
+        for (size_t i=0; i<keys.size(); ++i) keys[i]=center(char('a'+i));
+    }
+
+    void append(const std::string& word, Entry&& entry) {
+        const size_t offset=entries.size()%64;
+        if (!offset) blocks.emplace_back();
+        const Mask bit=Mask{1}<<offset;
+        blocks.back().starts[word.front()-'a'] |= bit;
+        blocks.back().ends[word.back()-'a'] |= bit;
+        entries.push_back(std::move(entry));
+    }
+
+    // Only called on a nonzero intersection.
+    static size_t firstBit(Mask bits) {
+#if defined(__clang__) || defined(__GNUC__)
+        return size_t(__builtin_ctzll(bits));
+#else
+        size_t n=0;
+        while (!(bits&1)) { bits>>=1; ++n; }
+        return n;
+#endif
+    }
+
+    template<class Visit>
+    void nearby(Point start, Point end, Visit visit) const {
+        std::array<size_t,26> first{}, last{};
+        size_t nfirst=0, nlast=0;
+        for (size_t i=0; i<keys.size(); ++i) {
+            if (squared(start,keys[i])<=4.f) first[nfirst++]=i;
+            if (squared(end,keys[i])<=4.f) last[nlast++]=i;
+        }
+        if (!nfirst || !nlast) return;
+        size_t base=0;
+        for (const Block& block: blocks) {
+            Mask a=0, b=0;
+            for (size_t i=0; i<nfirst; ++i) a |= block.starts[first[i]];
+            for (size_t i=0; i<nlast; ++i) b |= block.ends[last[i]];
+            for (Mask bits=a&b; bits; bits&=bits-1) {
+                visit(entries[base+firstBit(bits)]);
+            }
+            base+=64;
+        }
+    }
+};
+
+Vocabulary vocabulary() {
+    Vocabulary table;
     std::unordered_map<std::string,size_t> index;
     auto add = [&](Text group, float prior) {
         while (!group.empty()) {
@@ -71,11 +131,12 @@ std::vector<Entry> vocabulary() {
             if (word.size()<2) continue; // one-key input is a tap
             std::string normalized(word);
             std::transform(normalized.begin(),normalized.end(),normalized.begin(),lower);
+            if (!std::all_of(normalized.begin(),normalized.end(),swipelab::isLetter)) continue;
             std::vector<Point> path;
             for (char c: normalized) path.push_back(center(c));
-            Entry e{std::string(word),prior,{},swipelab::lookup(normalized)};
-            if (resample(path,e.shape) && index.emplace(normalized,table.size()).second)
-                table.push_back(std::move(e));
+            Entry e{std::string(word),normalized,prior,{},swipelab::lookup(normalized)};
+            if (resample(path,e.shape) && index.emplace(normalized,table.entries.size()).second)
+                table.append(normalized,std::move(e));
         }
     };
     add(seeds::frequent,0.38f);
@@ -111,20 +172,25 @@ int rankPath(const float* xy, int count, Text context, Text blocked, char* out, 
 
     static const auto table=vocabulary();
     const auto history = swipelab::preceding(context);
+    const swipelab::Scoring scoring(history);
     struct Match { float cost=1e9f; Text text{}; };
     std::array<Match,3> best{};
-    for(const Entry& e : table) {
+    table.nearby(gesture.front(),gesture.back(),[&](const Entry& e) {
         const float start=squared(gesture.front(),e.shape.front());
         const float finish=squared(gesture.back(),e.shape.back());
-        if(start>4.0f || finish>4.0f || blockedBy(blocked,e.display)) continue;
+        if(blockedBy(blocked,e.display)) return;
+#ifdef SWIPELAB_ALIGNMENT
+        const float error=swipelab::alignedError(gesture,e.shape);
+#else
         float error=0.f;
         for(size_t i=0;i<gesture.size();++i) error+=squared(gesture[i],e.shape[i]);
         error/=float(gesture.size());
-        if(error>1.65f) continue; // an implausible trace can return no candidate
-        const float cost = 1.85f*error + 0.34f*(start+finish) - e.prior - (e.context ? e.context->boost(history) : 0.f);
+#endif
+        if(error>1.65f) return; // an implausible trace can return no candidate
+        const float cost = 1.85f*error + 0.34f*(start+finish) - e.prior - scoring.boost(e.normalized,e.context);
         Match current{cost,e.display};
         for(auto& m : best) if (current.cost<m.cost) std::swap(current,m);
-    }
+    });
     int total=0;
     size_t used=0;
     for(auto& match : best) {

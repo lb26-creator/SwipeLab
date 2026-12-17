@@ -80,8 +80,21 @@ void expect(const Path& path, const string& before, string expected) {
 static void checkFirstChoices() {
     const Path edge={3.4f,1.1f,8.1f,.9f,2.1f,.5f,1.8f,1.9f};
     expect(edge,"What ","does");
+#ifdef SWIPELAB_SEED_ONLY
     expect(edge,"","this");
     expect(edge,"What? ","this");
+#else
+    expect(edge,"","does");
+    expect(edge,"What? ","does");
+    const auto ambiguous=between("money","mother");
+    expect(ambiguous,"We can spend my ","money");
+    expect(ambiguous,"We can call my ","mother");
+    expect(trace("mother"),"spend my ","mother");
+    expect(between("else","rose"),"the cost ","rose");
+    expect(between("else","rose"),"the price ","rose");
+    require(rankWords(ambiguous,"spend my ","money").find("money")==string::npos,
+            "semantic hint must respect blocks");
+#endif
 
     // Keep O-T-H-E-R fixed. With a centered M the first word wins even
     // without a trailing space, as in successive Instant insertions.
@@ -250,6 +263,10 @@ int main(int argc,char** argv) {
                 find(out.begin(),out.begin()+room,0)!=out.begin()+room, "randomized bounds");
     }
     if(write) reference.write(argv[2]);
+#ifdef SWIPELAB_SEED_ONLY
     else reference.check(argc==3?argv[2]:"tests/fixtures/seed-v1.tsv");
+#else
+    else reference.check(argc==3?argv[2]:"tests/fixtures/context-v2.tsv");
+#endif
     cout << "All "<<checks<<" checks passed. These are synthetic fixtures, not accuracy on human swipes.\n";
 }

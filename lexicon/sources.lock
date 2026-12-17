@@ -25,6 +25,36 @@
       "notice": "NOTICE",
       "license": "LICENSE",
       "release_review": "test-only"
+    },
+    {
+      "path": "core/semantic.h",
+      "sha256": "15dd1e38647d143c38520382c5d28cac06f4c8943865d9becc7409a8853c2c1f",
+      "origin": "SwipeLab contextual prototype, December 2026",
+      "purpose": "Handwritten English verb, subject and object classes",
+      "use": "prototype",
+      "notice": "NOTICE",
+      "license": "LICENSE",
+      "release_review": "pending"
+    },
+    {
+      "path": "core/grammar.h",
+      "sha256": "cb15a8923e71d3776e8f715e9a83a1857f3d5b775728aba000507e3f1f7f0a47",
+      "origin": "SwipeLab contextual prototype, December 2026",
+      "purpose": "Handwritten English grammar and agreement rules",
+      "use": "prototype",
+      "notice": "NOTICE",
+      "license": "LICENSE",
+      "release_review": "pending"
+    },
+    {
+      "path": "tests/fixtures/context-v2.tsv",
+      "sha256": "e4af223195506d823bec3749fa40117137f66c1a4f5bb619727a38a947b76a25",
+      "origin": "SwipeLab contextual prototype, December 2026",
+      "purpose": "Ordered contextual regression cases only. Never use for training.",
+      "use": "regression",
+      "notice": "NOTICE",
+      "license": "LICENSE",
+      "release_review": "test-only"
     }
   ]
 }

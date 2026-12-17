@@ -8,6 +8,8 @@ This is a source prototype with a small English (US) test vocabulary. No release
 
 **Testing on an iPhone without a Mac?** Follow the [internal TestFlight setup](docs/testflight.md). The unsigned device artifact cannot be installed directly.
 
+See the [context experiment and results](docs/context-v2.md) for the current branch and its limitations.
+
 ## What you can try
 
 - **Instant** inserts the top match on lift. The keyboard never revisits that word on a later swipe.
@@ -43,7 +45,7 @@ Keep the directory layout intact. Both mobile clients compile the same [C++ sour
 
 1. Normalize the three rows to a ten-key-wide QWERTY grid. Resample each gesture into 32 points equally spaced by distance.
 2. Compare the path and endpoints against precomputed paths from the handwritten [word list](core/seeds.h). Discard impossible paths and vetoed candidates.
-3. Adjust the scores using coarse frequency groups and up to three preceding words from a small phrase table. Keep at most three results.
+3. Adjust the scores using coarse frequency groups and up to three preceding words with phrase, grammar and semantic hints. Keep at most three results.
 4. Insert one result in a single operation if the current mode allows it. A new gesture cannot instruct the engine to edit old text. The host editor can still perform its own changes.
 
 ## Limits and next milestone
