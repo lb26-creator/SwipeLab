@@ -36,7 +36,7 @@ extern "C" int kb_rerank(const kb_candidate* candidates, int count, const char* 
         const std::string_view context(prefix ? prefix : "");
         if (!validUtf8(context)) return 0;
         const auto history = prefix ? swipelab::preceding(context) : swipelab::History{};
-        const swipelab::Scoring scoring(history);
+        const swipelab::Scoring scoring(history,context);
         std::array<kb_result, limit> ranked{};
         for (int i = 0; i < count; ++i) {
             const auto& item = candidates[i];

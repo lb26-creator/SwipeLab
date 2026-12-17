@@ -172,7 +172,7 @@ int rankPath(const float* xy, int count, Text context, Text blocked, char* out, 
 
     static const auto table=vocabulary();
     const auto history = swipelab::preceding(context);
-    const swipelab::Scoring scoring(history);
+    const swipelab::Scoring scoring(history,context);
     struct Match { float cost=1e9f; Text text{}; };
     std::array<Match,3> best{};
     table.nearby(gesture.front(),gesture.back(),[&](const Entry& e) {

@@ -1,0 +1,384 @@
+i left my badge at home
+can someone let me into the office
+the front desk has a spare key
+please sign in at the front desk
+i will be in the office tomorrow
+we are working from home today
+she usually works from home on fridays
+do you have a desk near the window
+he left his laptop in the conference room
+the printer is out of paper again
+can you order more paper for the printer
+i need a new charger for my laptop
+there are spare cables in the supply closet
+who moved the chairs out of the break room
+the coffee machine is working again
+we have a visitor waiting in the lobby
+i can meet you in the lobby
+please leave the package at reception
+our new hire starts on monday
+we should set up a desk for her
+is the parking lot open on weekends
+i parked on the other side of the building
+the door near the stairs is locked
+we need to return the keys before we leave
+have you seen my blue notebook
+i put the forms on your desk
+there is a copy in your mailbox
+she has a spare monitor you can borrow
+the office will close early on friday
+our team is moving to the second floor
+you can use my desk this afternoon
+i will turn off the lights on my way out
+can we move our meeting to tomorrow
+i have a conflict on thursday morning
+does friday afternoon work for you
+i am free after lunch
+we can meet any time before noon
+she has another call at ten
+he is out of the office this week
+could you check my calendar first
+i sent you a calendar invite
+please add the new time to the invite
+they have a tight schedule this week
+can you cover my shift on saturday
+i can cover the morning shift
+we need someone to cover the front desk
+who is on call tonight
+she is taking a few days off next week
+i need to leave early for an appointment
+we can pick this up again tomorrow morning
+should we push the deadline back a day
+the deadline is still next friday
+are we on track for monday
+i expect to finish by the end of the day
+can i get back to you after lunch
+he will be back online around noon
+what time does your flight get in
+please allow extra time for traffic
+i am running about ten minutes late
+do you want to meet a little earlier
+we have an opening first thing tomorrow
+my calendar is up to date
+i blocked off some time for the review
+let me know if your schedule changes
+did everyone get the meeting invite
+please send the agenda before the meeting
+i added one more item to the agenda
+our weekly meeting starts in five minutes
+which room did you book for the meeting
+i booked the small conference room
+the conference room is already taken
+can we join the call from here
+i am having trouble joining the call
+does anyone have the link to the meeting
+someone just joined the wrong call
+i think you are still on mute
+we can hear you now
+can you see my screen
+i will share my screen in a moment
+could you pull up the last slide
+please go back to the first page
+we should save some time for questions
+i have a question about the timeline
+can we take that last point offline
+we are almost out of time
+let us finish this discussion after the call
+i took notes during the meeting
+she will send the meeting notes this afternoon
+please share your notes with the whole team
+who is going to follow up with them
+i will send a short summary by email
+did we agree on a date for the next meeting
+we can skip the weekly call this time
+thanks for joining on short notice
+it was good to meet everyone in person
+i need to jump on another call
+my laptop keeps dropping the connection
+the network is slow this morning
+can you connect to the network from home
+i lost my connection during the call
+the website is down again
+have you tried a different browser
+i get an error when i open the file
+what does the error message say
+please send a screenshot of the error
+the link takes me to a blank page
+i cannot sign in to my account
+can you help me reset my password
+your password reset link has expired
+please check that you have the right account
+we need access to the shared folder
+who can give me access to the dashboard
+i just sent a request for access
+the file is too large to send by email
+could you share a link to the folder
+i saved the latest version in the shared folder
+do we have a backup of the original file
+the backup finished late last night
+the update is ready to install
+please save your work before you restart
+did you restart the computer after the update
+the new version fixed the problem
+this only happens on my phone
+the app closes when i try to save
+i can open the same file on my laptop
+we are looking into the issue now
+everything seems to be working again
+please let me know if it happens again
+we need to test the new feature
+i found a bug in the search results
+can you reproduce the issue on your end
+what steps did you take before it stopped working
+i tested the change with a clean account
+the test failed on the first try
+all the other tests passed
+we should add a test for that case
+the fix is ready for review
+can you review my changes this morning
+i left a comment on the latest change
+he found a simpler way to handle it
+we need to update the instructions
+the new build is ready to test
+i am still waiting for the build to finish
+please check the logs for errors
+the server is running low on space
+we can move the old files to storage
+is there a limit on the file size
+the report takes a long time to load
+it loads much faster after the update
+we are planning a release next week
+should we wait until after the release
+the release notes are in the project folder
+we have a backup plan if the change fails
+the service will be offline for an hour
+please let users know about the planned outage
+we restored service earlier than expected
+i will keep an eye on the dashboard
+the numbers look normal again
+has anyone seen this issue before
+we need more details before we can fix it
+the client sent a new request for a quote
+when is the proposal due
+we have two weeks to prepare the proposal
+please read the scope of work before the call
+i am reviewing the latest set of drawings
+the drawings show a different quantity
+does the price include installation
+we should ask for a breakdown of the cost
+can you get a quote from another supplier
+the supplier has not sent a price yet
+we are still waiting on two quotes
+i need an updated quote by tomorrow
+how long is this quote valid
+please include shipping in your estimate
+our estimate is based on the current design
+i added the labor costs to the estimate
+we need to check the total before we submit
+the total does not match the price sheet
+did you use the latest price list
+i found a mistake in the pricing table
+please send the corrected price sheet
+we need approval before we send the proposal
+she is reviewing the terms with our legal team
+the client asked for a revised proposal
+i attached the revised proposal for review
+we need to submit the final bid by noon
+the bid deadline has been extended
+did we receive all the required forms
+can you sign the last page
+i uploaded the final documents this morning
+please confirm that you received our proposal
+we should hear back from the client next week
+the customer would like a call today
+i spoke with the customer this morning
+she asked about the delivery date
+he wants to change the order
+could you send me the order number
+i will check the status of your order
+we received your order yesterday
+your order is ready for pickup
+the customer needs a copy of the invoice
+i sent the invoice to the billing address
+can you confirm the contact information
+we have a new contact at their office
+please copy me on the reply
+i will follow up with the customer tomorrow
+did the client respond to your email
+we have not heard back from them yet
+they would like to see a sample first
+can we arrange a visit next week
+i can meet the client at their office
+what did they think of the new design
+they are happy with the changes
+we should ask for feedback after delivery
+i appreciate your patience while we sort this out
+thank you for bringing this to our attention
+we can offer a replacement at no extra charge
+would you prefer a refund or a replacement
+your refund should arrive within a few days
+i will send you a confirmation by email
+please reply if you have any questions
+is there anything else i can help you with
+i am glad we could resolve the issue
+we look forward to working with you again
+what is the plan for next week
+i put together a draft schedule
+we should agree on the main goals first
+which tasks are the highest priority
+can we split the work between two teams
+i can take the first part
+she will handle the rest of the project
+who is responsible for the final review
+we need a clear list of next steps
+please add a due date to each task
+the project is a few days behind schedule
+we might need more time to finish
+what is holding up the next phase
+we cannot start until the materials arrive
+the delay could affect the entire schedule
+we should have a backup plan
+our first priority is to keep the work moving
+do we have enough people for the job
+i think we need another week
+we are still within the original budget
+how much room do we have in the budget
+this option would save time and money
+can you compare the cost of both options
+the cheaper option will take longer
+we need to make a decision today
+let me check with the team first
+i will update the project plan after lunch
+please send a progress update by friday
+the weekly report is ready for review
+we finished the first phase ahead of schedule
+what went well on this project
+we should use the same approach next time
+has the order shipped yet
+we are waiting for the shipment to arrive
+the shipment left the warehouse this morning
+do you have a tracking number
+please send the tracking number when it ships
+the tracking link has not updated yet
+when do you expect the package to arrive
+the package should arrive by friday
+our delivery is scheduled for tomorrow afternoon
+can we change the delivery address
+please confirm the shipping address before we ship
+the driver is waiting at the loading dock
+someone needs to sign for the delivery
+the warehouse closes at four
+we received three boxes instead of four
+one box was damaged in transit
+can you take a photo of the damage
+the packing list is missing a few items
+please check the part number on the label
+we ordered the wrong size
+do you have this item in stock
+the part is out of stock until next month
+can you ship the rest of the order now
+the replacement parts will ship separately
+how much would overnight shipping cost
+we can pick it up at the warehouse
+i printed a return label for the package
+please keep the original box for the return
+the carrier confirmed a delay due to weather
+i will send an updated delivery date tomorrow
+everything arrived in good condition
+thanks for getting the order out so quickly
+i opened a support ticket yesterday
+can you send me the ticket number
+the support team is working on your request
+we need a little more information
+when did you first notice the problem
+does it happen every time you sign in
+i tried again and got the same error
+it worked fine yesterday afternoon
+i checked the settings on my phone
+can you walk me through the setup
+please follow the steps in the email
+i got stuck on the last step
+the instructions are hard to follow
+we can set up a quick call to help
+what time would be convenient for you
+i will be available all afternoon
+could someone else take a look at this
+i asked our support team to investigate
+we found the cause of the problem
+a temporary fix is available now
+the permanent fix will be in the next update
+can you try again and let me know
+i am able to log in now
+that seems to have fixed it
+we have not seen any more errors
+please keep the ticket open until tomorrow
+i will close the ticket once you confirm
+you can reopen the ticket if needed
+thanks for the quick response
+i appreciate your help with this
+let me know how it goes
+we are here if you need anything else
+i forgot to attach the file
+please see the attached invoice
+did you get my last email
+the attachment is missing from your message
+can you send it again
+i sent the wrong version by mistake
+please use the updated file instead
+she has already made those changes
+they have already approved the draft
+we still need your approval
+does he have the latest figures
+do they have everything they need
+have you had a chance to review it
+i have not finished reading the report
+i am about halfway through the document
+there are a few things we should discuss
+could we have a quick chat before lunch
+would you mind checking the numbers again
+it looks like we missed a line
+we may have counted the same item twice
+the numbers in the first column are correct
+i changed the formula in the last row
+the totals should match now
+can you send a copy to accounting
+we need a purchase order before we start
+the purchase order is waiting for approval
+please include the purchase order number on the invoice
+when is the payment due
+we received your payment this morning
+i attached a copy of the receipt
+please keep your receipts for the expense report
+i submitted my expense report last week
+are you still coming to the office today
+i usually get there around eight
+we could grab lunch after the meeting
+where should we meet for lunch
+i will be there in a few minutes
+i am on my way back to the office
+he usually takes the train to work
+she is still on the phone with a client
+they are all in a training session
+can i leave a message for her
+please ask him to call me back
+should i send them a reminder
+i already sent a reminder this morning
+we can do that later this week
+they might be able to help us
+he should have an answer by then
+she does most of the work herself
+we do our best to respond quickly
+it has been a busy week
+i am glad we got that done
+what would you do differently next time
+could you show me how this works
+does it make sense to wait until monday
+i think we should go ahead with the order
+we still have time to change the plan
+she might need some help with the report
+i can stay late if you need me
+there is no rush on this one
+we can always come back to it later
+thanks for covering for me today
+enjoy the rest of your day
+see you at the office tomorrow

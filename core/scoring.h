@@ -3,17 +3,27 @@
 #include "grammar.h"
 #include "semantic.h"
 
+#if !defined(SWIPELAB_SEED_ONLY) && !defined(SWIPELAB_V2)
+#include "language_model.h"
+#endif
+
 namespace swipelab {
 // Construct once per request. The history must outlive the scorer.
 class Scoring {
     const History& history;
 #ifndef SWIPELAB_SEED_ONLY
     SemanticFrame frame;
+#ifndef SWIPELAB_V2
+    lm::Predictor predictor;
+#endif
 #endif
 public:
-    explicit Scoring(const History& h) : history(h)
+    Scoring(const History& h, [[maybe_unused]] Text prefix) : history(h)
 #ifndef SWIPELAB_SEED_ONLY
         , frame(semanticFrame(h))
+#ifndef SWIPELAB_V2
+        , predictor(prefix)
+#endif
 #endif
     {}
     float boost(Text word, const Evidence* evidence) const {
@@ -44,7 +54,13 @@ public:
                 }
             }
         }
-        return std::max({phrase, meaning, grammarBoost(history,word)});
+        const float prior=std::max({phrase, meaning, grammarBoost(history,word)});
+#ifdef SWIPELAB_V2
+        return prior;
+#else
+        // Prefer established strong phrase evidence over a learned hint.
+        return prior >= .68f ? prior : std::max(prior,predictor.boost(word));
+#endif
 #endif
     }
 };

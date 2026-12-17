@@ -55,6 +55,86 @@
       "notice": "NOTICE",
       "license": "LICENSE",
       "release_review": "test-only"
+    },
+    {
+      "path": "model/dialogue.txt",
+      "sha256": "131e1bf639661064da19a4514e23b71893450efde01c3744d0b369945c23e15d",
+      "origin": "SwipeLab offline language model experiment, December 2026",
+      "purpose": "Original synthetic conversational sentences",
+      "use": "prototype",
+      "notice": "NOTICE",
+      "license": "LICENSE",
+      "release_review": "pending"
+    },
+    {
+      "path": "model/work.txt",
+      "sha256": "28c5a12a537b0ca328852eee5ef80a43301b9a99137a692325c6916db52e9bcb",
+      "origin": "SwipeLab offline language model experiment, December 2026",
+      "purpose": "Original synthetic work sentences",
+      "use": "prototype",
+      "notice": "NOTICE",
+      "license": "LICENSE",
+      "release_review": "pending"
+    },
+    {
+      "path": "model/work_topics.txt",
+      "sha256": "3372ebef7b4d6a8b492d77302aeabb5453e26c2aeee5f7932ec13cdb4fd7e699",
+      "origin": "SwipeLab offline language model experiment, December 2026",
+      "purpose": "Original workplace topic clusters",
+      "use": "prototype",
+      "notice": "NOTICE",
+      "license": "LICENSE",
+      "release_review": "pending"
+    },
+    {
+      "path": "model/everyday_topics.txt",
+      "sha256": "1aed567efe9eb2a8e0ba5b4d96ea9257f60394a5444434deb1c1f2d8c960db43",
+      "origin": "SwipeLab offline language model experiment, December 2026",
+      "purpose": "Original everyday topic clusters",
+      "use": "prototype",
+      "notice": "NOTICE",
+      "license": "LICENSE",
+      "release_review": "pending"
+    },
+    {
+      "path": "core/lm_weights.h",
+      "sha256": "4ca8ed33e1180f578f57e9c69c939e13a1fd2def0d9de9eebb4e5bb034052a34",
+      "origin": "SwipeLab offline language model experiment, December 2026",
+      "purpose": "Deterministic tables from the four model inputs via tools/train_lm.py",
+      "use": "prototype",
+      "notice": "NOTICE",
+      "license": "LICENSE",
+      "release_review": "pending"
+    },
+    {
+      "path": "tests/lm_holdout.tsv",
+      "sha256": "b96a2019e099aeb822c2f76c0785184e7eeaf13ec597e8f1db78e70bef90df9b",
+      "origin": "SwipeLab offline language model experiment, December 2026",
+      "purpose": "Development contrast pairs. Exclude from training.",
+      "use": "regression",
+      "notice": "NOTICE",
+      "license": "LICENSE",
+      "release_review": "test-only"
+    },
+    {
+      "path": "tests/lm_blind.tsv",
+      "sha256": "5a975377c831da207182b69375930d6f2592ea4abb2a5bf125f93fceed67bce6",
+      "origin": "SwipeLab offline language model experiment, December 2026",
+      "purpose": "Post-freeze contrast pairs. Exclude from training.",
+      "use": "regression",
+      "notice": "NOTICE",
+      "license": "LICENSE",
+      "release_review": "test-only"
+    },
+    {
+      "path": "tests/lm_gestures.cpp",
+      "sha256": "32f68ee3dfa48670937cf81f518ca0adf7a86a56337bbbe28b15f102ee0fbb58",
+      "origin": "SwipeLab offline language model experiment, December 2026",
+      "purpose": "Synthetic swipe benchmark with original paired prompts. Exclude from training.",
+      "use": "regression",
+      "notice": "NOTICE",
+      "license": "LICENSE",
+      "release_review": "test-only"
     }
   ]
 }

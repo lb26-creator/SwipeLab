@@ -30,6 +30,14 @@ def verify(lock, root=ROOT):
         "core/semantic.h": ("prototype", "pending"),
         "core/grammar.h": ("prototype", "pending"),
         "tests/fixtures/context-v2.tsv": ("regression", "test-only"),
+        "model/dialogue.txt": ("prototype", "pending"),
+        "model/work.txt": ("prototype", "pending"),
+        "model/work_topics.txt": ("prototype", "pending"),
+        "model/everyday_topics.txt": ("prototype", "pending"),
+        "core/lm_weights.h": ("prototype", "pending"),
+        "tests/lm_holdout.tsv": ("regression", "test-only"),
+        "tests/lm_blind.tsv": ("regression", "test-only"),
+        "tests/lm_gestures.cpp": ("regression", "test-only"),
     }
     for item in lock["inputs"]:
         name = item["path"]

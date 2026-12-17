@@ -25,3 +25,7 @@ Before adding a source, record its version, origin, hash, reviewer, intended use
 ## Reproduce
 
 Run `make check-inputs` from the repository root with Python 3. It verifies SHA-256 hashes after normalizing CRLF to LF, checks the two permitted paths and uses, and exercises rejection cases in temporary files. A change to an input, NOTICE or LICENSE requires review before updating the lock. The check validates the declared inputs. It cannot detect arbitrary new includes or data embedded in code. A future pack builder must consume only reviewed sources and enforce a separate release policy.
+
+## Language model inputs
+
+The [offline experiment](../docs/offline-lm.md) locks four synthetic source files under model/ and the derived header core/lm_weights.h for prototype use. The three additional test inputs remain regression-only. The trainer reads only the four named source files. Run make check-inputs to verify the lock and reproduce the weights.

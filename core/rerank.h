@@ -8,7 +8,7 @@ extern "C" {
 
 // Host owns and filters its shortlist. A lower cost is better. Costs are
 // finite, nonnegative and on the host's chosen scale. Default cost: zero
-// for a tie. Context can lower a cost by up to 1.61 in this seed model.
+// for a tie. Context can lower a cost by up to 1.61 in the prototype.
 typedef struct {
     const char* word;     // nonempty NUL-terminated token, up to 128 UTF-8 bytes
     float cost;
@@ -22,7 +22,7 @@ typedef struct {
 
 // No touch points, dictionary membership, host editor or UI are required.
 // NULL prefix skips context. "" denotes a known sentence start. Otherwise pass
-// NUL-terminated UTF-8 text (only the last 256 bytes inform the ranking).
+// NUL-terminated UTF-8 text (up to eight words in the last 256 bytes inform the ranking).
 // Malformed UTF-8 anywhere in a candidate or prefix rejects the request.
 // Equal adjusted costs preserve source order. No deduplication or new words.
 // count 1..64. Writes min(count, capacity) results. Returns that number or

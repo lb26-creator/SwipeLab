@@ -5,12 +5,13 @@ HEADERS = $(wildcard core/*.h)
 REFERENCE = tests/fixtures/seed-v1.tsv
 
 .PHONY: test sanitize clean check-inputs check-reference regenerate-reference
-test: check-inputs build/engine_tests build/rerank_tests experiments
+test: check-lm check-inputs build/engine_tests build/rerank_tests experiments
 	./build/engine_tests
 	./build/rerank_tests
 
 check-inputs:
 	python3 tools/verify_inputs.py
+	python3 tools/train_lm.py --check
 	python3 -B -m unittest discover -s tests -p 'test_inputs.py'
 
 build/engine_tests build/engine_sanitize: core/swipe.cpp tests/engine.cpp core/swipe.h $(HEADERS)
@@ -22,7 +23,7 @@ build/engine_tests build/rerank_tests build/engine_sanitize build/rerank_sanitiz
 	mkdir -p build
 	$(CXX) $(FLAGS) $(CXXFLAGS) -DSWIPELAB_SEED_ONLY $(BUILD_FLAGS) $(filter %.cpp,$^) -o $@
 
-sanitize: sanitize-experiments check-inputs build/engine_sanitize build/rerank_sanitize
+sanitize: check-lm-sanitize sanitize-experiments check-inputs build/engine_sanitize build/rerank_sanitize
 	./build/engine_sanitize
 	./build/rerank_sanitize
 
@@ -44,7 +45,7 @@ regenerate-reference: build/engine_tests
 	./build/engine_tests --write-reference $(REFERENCE)
 
 clean:
-	rm -rf build/model build/sanitized
+	rm -rf build/lm build/lm-safe build/model build/sanitized
 	rm -f build/engine_tests build/rerank_tests build/engine_sanitize build/rerank_sanitize \
 		build/replay-a.tsv build/replay-b.tsv build/swapped.tsv build/swapped.log
 
@@ -78,3 +79,30 @@ experiments sanitize-experiments:
 	./$(filter %/contrast,$^) > $(dir $(firstword $^))contrast.txt
 	@if test -n "$(filter %/baseline,$^)"; then ./build/model/baseline > build/model/baseline.txt && tail -1 build/model/baseline.txt; fi
 	tail -1 $(dir $(firstword $^))contrast.txt
+
+# Run both versions in the same process without sharing inline definitions.
+LM_TESTS = lm_tables lm_window lm_safety lm_gestures lm_compare
+LM_V2 = -DSWIPELAB_V2 -Dswipelab=swipelab_baseline -Dkb_rank=baseline_rank \
+        -Dkb_rank_filtered=baseline_filtered -Dkb_rerank=baseline_rerank
+.PHONY: check-lm check-lm-sanitize
+check-lm: $(addprefix build/lm/,$(LM_TESTS))
+check-lm-sanitize: $(addprefix build/lm-safe/,$(LM_TESTS))
+check-lm check-lm-sanitize:
+	@set -e; for bin in $^; do ./$$bin; done
+
+define lm_rules
+build/$(1)/%.o: core/%.cpp $(HEADERS) Makefile
+	mkdir -p $$(@D)
+	$$(CXX) $$(FLAGS) $$(CXXFLAGS) $(2) -c $$< -o $$@
+build/$(1)/v2_%.o: core/%.cpp $(HEADERS) Makefile
+	mkdir -p $$(@D)
+	$$(CXX) $$(FLAGS) $$(CXXFLAGS) $(2) $$(LM_V2) -c $$< -o $$@
+build/$(1)/lm_safety: build/$(1)/swipe.o build/$(1)/rerank.o
+build/$(1)/lm_compare: build/$(1)/rerank.o build/$(1)/v2_rerank.o
+build/$(1)/lm_gestures: build/$(1)/swipe.o build/$(1)/v2_swipe.o
+build/$(1)/lm_%: tests/lm_%.cpp tests/lm_overlap.h $(HEADERS) Makefile
+	mkdir -p $$(@D)
+	$$(CXX) $$(FLAGS) $$(CXXFLAGS) $(2) -pthread $$(filter %.cpp %.o,$$^) -o $$@
+endef
+$(eval $(call lm_rules,lm,-O2))
+$(eval $(call lm_rules,lm-safe,$(SANITIZE)))
