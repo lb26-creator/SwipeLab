@@ -17,6 +17,7 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        DispatchQueue.global(qos: .userInitiated).async { _ = kb_prepare() }
         view.backgroundColor = .secondarySystemBackground
         let root = UIStackView()
         root.axis = .vertical

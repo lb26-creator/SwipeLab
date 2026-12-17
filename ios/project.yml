@@ -18,6 +18,8 @@ targets:
     platform: iOS
     sources:
       - Host
+      - path: ../lexicon/scowl/SCOWL.txt
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: "$(SWIPELAB_ID)"
@@ -49,6 +51,8 @@ targets:
     platform: iOS
     sources:
       - Keyboard
+      - path: ../lexicon/scowl/SCOWL.txt
+        buildPhase: resources
       - path: ../core/swipe.cpp
     settings:
       base:

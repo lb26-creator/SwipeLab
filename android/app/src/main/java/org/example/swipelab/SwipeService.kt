@@ -19,6 +19,7 @@ import java.util.Locale
 
 object Ranker {
     init { System.loadLibrary("swipelab") }
+    external fun prepare(): Int
     external fun candidates(path: FloatArray, context: String, blocked: String): String?
 }
 
@@ -74,6 +75,11 @@ class SwipeService : InputMethodService() {
             setMargins(dp(1), dp(1), dp(1), dp(1))
         })
         return key
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        kotlin.concurrent.thread(name = "SwipeLab dictionary") { Ranker.prepare() }
     }
 
     override fun onCreateInputView(): View {

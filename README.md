@@ -4,11 +4,11 @@ SwipeLab is an experimental, offline input intelligence engine. The iOS and Andr
 
 A host can supply its own candidate list to [kb_rerank](core/rerank.h) or send a gesture to [kb_rank](core/swipe.h). The two paths share context evidence. Only the host can edit text. See the [standalone C example and test protocol](docs/sprint-1.md).
 
-This is a source prototype with a small English (US) test vocabulary. No release binaries, accounts, cloud inference, telemetry, payments or analytics. The product name, app IDs and Apache 2.0 licensing choice are provisional until the first public release.
+This is a source prototype with 126,720 swipeable US English spellings. No release binaries, accounts, cloud inference, telemetry, payments or analytics. The product name, app IDs and Apache 2.0 licensing choice are provisional until the first public release.
 
 **Testing on an iPhone without a Mac?** Follow the [internal TestFlight setup](docs/testflight.md). The unsigned device artifact cannot be installed directly.
 
-See the [offline language model and results](docs/offline-lm.md) for this branch and the [previous context experiment](docs/context-v2.md) for the V2 baseline.
+See the [expanded dictionary results, source terms and limitations](docs/expanded-english.md), [previous offline language model](docs/offline-lm.md) and [iPhone comparison trial](docs/device-trial.md). The [SCOWL notice](lexicon/scowl/SCOWL.txt) and [CLINC150 attribution](model/CLINC150.md) apply to their respective data.
 
 ## What you can try
 
@@ -44,15 +44,15 @@ Keep the directory layout intact. Both mobile clients compile the same [C++ sour
 ## How the experiment works
 
 1. Normalize the three rows to a ten-key-wide QWERTY grid. Resample each gesture into 32 points equally spaced by distance.
-2. Compare the path and endpoints against precomputed paths from the handwritten [word list](core/seeds.h). Discard impossible paths and vetoed candidates.
+2. Search the endpoint index and compare the most plausible spelling paths. Discard impossible paths and vetoed candidates.
 3. Adjust the scores using coarse frequency groups and up to eight preceding words with learned associations, topical cues, phrase and grammar hints. Keep at most three results.
 4. Insert one result in a single operation if the current mode allows it. A new gesture cannot instruct the engine to edit old text. The host editor can still perform its own changes.
 
 ## Limits and next milestone
 
-The 444 entries include a single-letter tap. This is a test vocabulary, far too small for normal use. There is no persistent learning, no undo of a whole swipe and no candidate strip after Instant commits. [Internal TestFlight upload 2](https://github.com/lb26-creator/SwipeLab/actions/runs/49396343735) used the earlier source revision a1edaa19. It does not contain these changes. Verify installation and behavior separately on hardware.
+The wider dictionary increases competition between similar paths. Single-letter words require taps. There is no persistent learning, no undo of a whole swipe and no candidate strip after Instant commits. [Internal TestFlight upload 2](https://github.com/lb26-creator/SwipeLab/actions/runs/49396343735) used the earlier source revision a1edaa19. It does not contain these changes. Verify installation and behavior separately on hardware.
 
-Next, measure real swipes on held-out phrases. Add a properly licensed English lexicon with a compact search index, local vocabulary and corrections, a persistent reversible block list, and one-tap correction at the cursor with a stale-text guard. Retain the zero automatic rewrites invariant in every mode. See [product and test plan](docs/plan.md).
+Next, measure real swipes on fresh phrases, especially familiar words with new competitors. Test explicit personal words before wiring them into the mobile clients. Retain the zero automatic rewrites invariant in every mode. See [product and test plan](docs/plan.md).
 
 ## Contributing
 

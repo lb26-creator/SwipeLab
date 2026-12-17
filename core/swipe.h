@@ -6,6 +6,10 @@
 extern "C" {
 #endif
 
+// Optional background warmup of the immutable bundled dictionary. Uses no
+// editor data. Safe to race with ranking. Returns one on success, zero on error.
+int kb_prepare(void);
+
 // xy is an array of 2 * count floats. Pass 2..1024 (x,y) pairs, in key
 // widths and row heights. Q=(0.5,0.5), A=(1,1.5), Z=(2,2.5).
 // context: zero-terminated UTF-8 preceding the cursor, or NULL.

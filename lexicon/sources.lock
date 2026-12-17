@@ -3,7 +3,10 @@
   "scope": "prototype-only",
   "documents": {
     "NOTICE": "c19502f7888342c1780936ef7437967bf69e44155336778fd0a0485345d98d99",
-    "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "lexicon/scowl/SCOWL.txt": "090575a131b4260926c7a6b30a90aca0f5db5fbb5c46778e0c5855227bf6ebc3",
+    "model/CLINC150.md": "229acdcbf8bff32be6515d55acb419c9bbe853c265b4d79cb78acdd21201b0e2",
+    "model/CLINC150-LICENSE.txt": "e6bc9e9c474700b708f568bac9e5a8a9bcb2b1dad53442f5ba449fcb848b8e76"
   },
   "inputs": [
     {
@@ -128,9 +131,49 @@
     },
     {
       "path": "tests/lm_gestures.cpp",
-      "sha256": "32f68ee3dfa48670937cf81f518ca0adf7a86a56337bbbe28b15f102ee0fbb58",
+      "sha256": "e8d0bd4bb64a106a89bfb3a75f6175895da0ec4ff7dea39d71756ffebfa3d18f",
       "origin": "SwipeLab offline language model experiment, December 2026",
       "purpose": "Synthetic swipe benchmark with original paired prompts. Exclude from training.",
+      "use": "regression",
+      "notice": "NOTICE",
+      "license": "LICENSE",
+      "release_review": "test-only"
+    },
+    {
+      "path": "core/english.inc",
+      "sha256": "fd0fee22c56625689d4f914904f9a17f27aed3b611fb015869e73ec61662f55c",
+      "origin": "en-wl/wordlist-diff rel-2026.02.25 commit 71d7dd07676edb60ade43552e10b41314b7e9287, en_US and en_US-large, plus existing seed and model sources",
+      "purpose": "Modified English gesture spelling pack. See docs/expanded-english.md.",
+      "use": "prototype",
+      "notice": "lexicon/scowl/SCOWL.txt",
+      "license": "lexicon/scowl/SCOWL.txt",
+      "release_review": "pending"
+    },
+    {
+      "path": "model/clinc.txt",
+      "sha256": "5d712ab85da05b36d467bbaa6c1320c5aada2042a7233ed6d2356a16b557f76a",
+      "origin": "CLINC150 training subset, clinc/oos-eval at 828f8093932c8fe6ca7936c3d2e52903b1c523de",
+      "purpose": "Offline model comparison only. Excluded from default scorer.",
+      "use": "experiment",
+      "notice": "model/CLINC150.md",
+      "license": "model/CLINC150-LICENSE.txt",
+      "release_review": "pending"
+    },
+    {
+      "path": "tests/coverage.cpp",
+      "sha256": "cd9fb5d25e4c9312ec544281714030e15a1ab14c4cf0d8ca0d0fa74f4e0c2276",
+      "origin": "SwipeLab coverage experiment",
+      "purpose": "Development swipes only. Exclude from training.",
+      "use": "regression",
+      "notice": "NOTICE",
+      "license": "LICENSE",
+      "release_review": "test-only"
+    },
+    {
+      "path": "tests/coverage_fresh.txt",
+      "sha256": "88ff5f7c57f759979443e7dccbc6b6d70c3e8759427e450f8fa33d3c14156cd6",
+      "origin": "SwipeLab second coverage set",
+      "purpose": "Additional synthetic evaluation only. Exclude from training.",
       "use": "regression",
       "notice": "NOTICE",
       "license": "LICENSE",

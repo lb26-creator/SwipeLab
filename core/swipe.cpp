@@ -2,6 +2,20 @@
 #include "swipe.h"
 #include "scoring.h"
 #include "geometry.h"
+#include "personal_words.h"
+#include "confidence.h"
+#if (defined(SWIPELAB_SEED_ONLY) || defined(SWIPELAB_V2)) && !defined(SWIPELAB_SMALL)
+#define SWIPELAB_SMALL
+#endif
+#ifndef SWIPELAB_SMALL
+#ifndef SWIPELAB_ALIGNMENT
+#define SWIPELAB_ALIGNMENT
+#endif
+#ifndef SWIPELAB_CONFIDENCE
+#define SWIPELAB_CONFIDENCE
+#endif
+#include "english.inc"
+#endif
 
 #include <algorithm>
 #include <array>
@@ -54,6 +68,8 @@ bool resample(const std::vector<Point>& input, Curve& curve) {
     }
     return true;
 }
+
+#include "word_index.h"
 
 struct Entry {
     std::string display, normalized;
@@ -158,7 +174,15 @@ bool blockedBy(Text list, Text word) {
     return false;
 }
 
-int rankPath(const float* xy, int count, Text context, Text blocked, char* out, int capacity) {
+#ifndef SWIPELAB_SMALL
+const EnglishIndex& englishIndex() {
+    static const EnglishIndex index;
+    return index;
+}
+#endif
+
+int rankPath(const float* xy, int count, Text context, Text blocked, char* out, int capacity,
+             const swipelab::PersonalWords* personal=nullptr) {
     if (!xy || count<2 || count>1024) return 0;
     std::vector<Point> trace;
     trace.reserve(size_t(count));
@@ -175,21 +199,59 @@ int rankPath(const float* xy, int count, Text context, Text blocked, char* out, 
     const swipelab::Scoring scoring(history,context);
     struct Match { float cost=1e9f; Text text{}; };
     std::array<Match,3> best{};
-    table.nearby(gesture.front(),gesture.back(),[&](const Entry& e) {
-        const float start=squared(gesture.front(),e.shape.front());
-        const float finish=squared(gesture.back(),e.shape.back());
-        if(blockedBy(blocked,e.display)) return;
+    auto consider=[&](Text display, Text normalized, float prior, const Curve& shape,
+                      const swipelab::Evidence* evidence, bool custom=false) {
+        const float start=squared(gesture.front(),shape.front());
+        const float finish=squared(gesture.back(),shape.back());
+        if (start>4.f || finish>4.f) return;
 #ifdef SWIPELAB_ALIGNMENT
-        const float error=swipelab::alignedError(gesture,e.shape);
+        const float error=swipelab::alignedError(gesture,shape,normalized.size()<=3);
 #else
         float error=0.f;
-        for(size_t i=0;i<gesture.size();++i) error+=squared(gesture[i],e.shape[i]);
+        for(size_t i=0;i<gesture.size();++i) error+=squared(gesture[i],shape[i]);
         error/=float(gesture.size());
 #endif
-        if(error>1.65f) return; // an implausible trace can return no candidate
-        const float cost = 1.85f*error + 0.34f*(start+finish) - e.prior - scoring.boost(e.normalized,e.context);
-        Match current{cost,e.display};
+        if(error>1.65f || blockedBy(blocked,display)) return;
+        const float base=1.85f*error+.34f*(start+finish)-prior;
+        if (base-1.61f>=best.back().cost) return;
+        float hint=scoring.boost(normalized,evidence);
+#ifdef SWIPELAB_CONFIDENCE
+#ifndef SWIPELAB_SMALL
+        // A single token is too little support for a strong phrase override.
+        if (history.suffix[1].empty()) hint=std::min(hint,.45f);
+#endif
+        hint=swipelab::guardedBoost(error,start+finish,hint);
+#endif
+        Match current{base-hint,display};
+        if (custom) {
+            for (const auto& m:best)
+                if (m.text.size()==normalized.size() &&
+                    std::equal(m.text.begin(),m.text.end(),normalized.begin(),
+                               [](char a,char b){return lower(a)==b;})) return;
+        }
         for(auto& m : best) if (current.cost<m.cost) std::swap(current,m);
+    };
+    table.nearby(gesture.front(),gesture.back(),[&](const Entry& e) {
+        // Coarse seed frequencies have less authority in the wider vocabulary.
+#ifdef SWIPELAB_SMALL
+        constexpr float scale=1.f;
+#else
+        constexpr float scale=.9f;
+#endif
+        consider(e.display,e.normalized,scale*e.prior,e.shape,e.context);
+    });
+#ifndef SWIPELAB_SMALL
+    englishIndex().search(gesture,[&]{ return best.back().cost; },
+        [&](Text word,float prior,const Curve& shape) {
+            consider(word,word,prior,shape,swipelab::lookup(std::string(word)));
+        });
+#endif
+    if (personal) personal->each([&](Text word) {
+        Curve shape;
+        if (!spell(word,shape)) return;
+        std::string key(word);
+        std::transform(key.begin(),key.end(),key.begin(),lower);
+        consider(word,key,.18f,shape,swipelab::lookup(key),true);
     });
     int total=0;
     size_t used=0;
@@ -203,6 +265,18 @@ int rankPath(const float* xy, int count, Text context, Text blocked, char* out, 
     return total;
 }
 } // namespace
+
+extern "C" int kb_prepare(void) {
+#ifndef SWIPELAB_SMALL
+    try {
+        return englishIndex().paths.size()==swipelab::english::count;
+    } catch (...) {
+        return 0;
+    }
+#else
+    return 1;
+#endif
+}
 
 extern "C" int kb_rank_filtered(const float* xy, int count, const char* context,
                                 const char* blocked, char* out, int capacity) {
@@ -219,4 +293,16 @@ extern "C" int kb_rank_filtered(const float* xy, int count, const char* context,
 extern "C" int kb_rank(const float* xy, int count, const char* context,
                        char* out, int capacity) {
     return kb_rank_filtered(xy,count,context,nullptr,out,capacity);
+}
+
+int kb_rank_personal(const float* xy, int count, const char* context, const char* blocked,
+                     char* out, int capacity, const swipelab::PersonalWords& words) {
+    if (!out || capacity<1) return 0;
+    out[0]=0;
+    try {
+        return rankPath(xy,count,context?context:"",blocked?blocked:"",out,capacity,&words);
+    } catch (...) {
+        out[0]=0;
+        return 0;
+    }
 }

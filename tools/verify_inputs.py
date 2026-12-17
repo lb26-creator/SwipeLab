@@ -20,7 +20,8 @@ def check_hash(root, name, expected):
 def verify(lock, root=ROOT):
     if lock["version"] != 2 or lock["scope"] != "prototype-only":
         raise ValueError("expected a v2 prototype input lock")
-    if set(lock["documents"]) != {"NOTICE", "LICENSE"}:
+    if set(lock["documents"]) != {"NOTICE", "LICENSE", "lexicon/scowl/SCOWL.txt",
+                                  "model/CLINC150.md", "model/CLINC150-LICENSE.txt"}:
         raise ValueError("expected exactly NOTICE and LICENSE")
     for name, digest in lock["documents"].items():
         check_hash(root, name, digest)
@@ -38,6 +39,10 @@ def verify(lock, root=ROOT):
         "tests/lm_holdout.tsv": ("regression", "test-only"),
         "tests/lm_blind.tsv": ("regression", "test-only"),
         "tests/lm_gestures.cpp": ("regression", "test-only"),
+        "tests/coverage.cpp": ("regression", "test-only"),
+        "tests/coverage_fresh.txt": ("regression", "test-only"),
+        "core/english.inc": ("prototype", "pending"),
+        "model/clinc.txt": ("experiment", "pending"),
     }
     for item in lock["inputs"]:
         name = item["path"]
@@ -46,7 +51,11 @@ def verify(lock, root=ROOT):
         for field in ("origin", "purpose"):
             if not item[field].strip():
                 raise ValueError(f"missing {field}: {name}")
-        if item["notice"] != "NOTICE" or item["license"] != "LICENSE":
+        notices = {
+            "core/english.inc": ("lexicon/scowl/SCOWL.txt", "lexicon/scowl/SCOWL.txt"),
+            "model/clinc.txt": ("model/CLINC150.md", "model/CLINC150-LICENSE.txt"),
+        }
+        if (item["notice"], item["license"]) != notices.get(name, ("NOTICE","LICENSE")):
             raise ValueError(f"unexpected notice or license: {name}")
         check_hash(root, name, item["sha256"])
     if expected:

@@ -10,7 +10,11 @@ The [lock](sources.lock) records the inputs admitted to the prototype checks. Th
 
 The context experiment also locks the handwritten rules in `core/grammar.h` and `core/semantic.h` for prototype use and `tests/fixtures/context-v2.tsv` for regression only. No release approval applies.
 
-## Proposed inputs outside the lock
+## Expanded English prototype
+
+The [expanded dictionary](../docs/expanded-english.md) uses a pinned, modified SCOWL US word pack with [source notice](scowl/SCOWL.txt). The [CLINC150 subset](../model/CLINC150.md) is locked for separate offline experiments only. Coverage prompts are evaluation-only. The reviewer for this prototype pass was Codex. No distribution approval is implied.
+
+## Other proposed inputs outside the lock
 
 | Candidate | Disposition |
 |---|---|
@@ -24,7 +28,7 @@ Before adding a source, record its version, origin, hash, reviewer, intended use
 
 ## Reproduce
 
-Run `make check-inputs` from the repository root with Python 3. It verifies SHA-256 hashes after normalizing CRLF to LF, checks the two permitted paths and uses, and exercises rejection cases in temporary files. A change to an input, NOTICE or LICENSE requires review before updating the lock. The check validates the declared inputs. It cannot detect arbitrary new includes or data embedded in code. A future pack builder must consume only reviewed sources and enforce a separate release policy.
+Run `make check-inputs` from the repository root with Python 3. It verifies SHA-256 hashes after normalizing CRLF to LF, checks the registered paths and uses, and exercises rejection cases in temporary files. A change to an input, NOTICE or LICENSE requires review before updating the lock. The check validates the declared inputs. It cannot detect arbitrary new includes or data embedded in code. A future pack builder must consume only reviewed sources and enforce a separate release policy.
 
 ## Language model inputs
 

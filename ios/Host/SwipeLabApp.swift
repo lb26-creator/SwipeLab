@@ -43,6 +43,9 @@ private struct PracticeView: View {
                     }
                     .buttonStyle(.borderless)
                 }
+                Section("Device test") {
+                    NavigationLink("Compare keyboards") { KeyboardTrialView() }
+                }
                 Section("Enable the keyboard") {
                     Text("In Settings, open General › Keyboard › Keyboards › Add New Keyboard and choose SwipeLab.")
                     Text("Return to this field. Hold the globe key and choose SwipeLab.")
@@ -50,7 +53,7 @@ private struct PracticeView: View {
                 Section("How it works") {
                     Text("Instant inserts a word when you lift your finger. Tap Instant to switch to Pick and choose from suggestions. Tap letters to spell any missing word.")
                     Text("In Pick, hold a suggestion to hide it for this keyboard session. Hold Pick or Instant to restore all hidden words.")
-                    Text("This early build has a small English vocabulary. The extension works offline. This app keeps practice text in memory only.")
+                    Text("This prototype uses a US English word list. Tap to enter an unfamiliar spelling. The extension works offline. This app keeps practice text in memory only.")
                 }
             }
             .navigationTitle("SwipeLab")

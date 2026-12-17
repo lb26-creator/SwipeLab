@@ -109,8 +109,13 @@ static void checkFirstChoices() {
     expect(path,"call my","mother");
     expect(path,"call my ","mother");
     path[0]=8.35f; path[1]=1.10f;
+#ifdef SWIPELAB_EXPANDED_PROBES
+    require(rankWords(path,"call my").find("other\nmother\n")==0,
+            "expanded edge should keep mother second while allowing a new third choice");
+#else
     require(rankWords(path,"call my")=="other\nmother\noffer",
             "seed edge should retain mother as the second choice");
+#endif
 }
 
 // Each case has a stable name and the complete ordered result from the public
@@ -170,6 +175,10 @@ int main(int argc,char** argv) {
     expect(other,"A red ","rose");
     expect(other,"a RED rose. How ","else");
     expect(reply,"Dear. ","yep");
+#ifdef SWIPELAB_EXPANDED_PROBES
+    cout<<checks<<" expanded dictionary first-choice checks passed.\n";
+    return 0;
+#endif
     auto record=[&](const string& id,const Path& path,const string& context="",
                     const string& blocked="") {
         const string matches=rankWords(path,context,blocked);

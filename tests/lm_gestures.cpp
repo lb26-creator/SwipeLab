@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Paired synthetic benchmark. Link a separately namespaced V2 swipe.cpp
+// Paired synthetic benchmark. Link a separately namespaced small-dictionary swipe.cpp
 // (public C symbols renamed) and the candidate engine. Keep these prompts
 // out of modeling inputs. Repeated paths are not independent human trials.
 #include "swipe.h"
@@ -169,7 +169,7 @@ struct Comparison {
         }
     }
     void print(const char* label) {
-        std::cout<<label<<" n="<<base.ns.size()<<" V2";
+        std::cout<<label<<" n="<<base.ns.size()<<" small";
         base.print();
         std::cout<<" | candidate";
         next.print();

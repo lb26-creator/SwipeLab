@@ -17,6 +17,8 @@ ext="$app/PlugIns/SwipeLabKeyboard.appex"
 test -x "$app/SwipeLab"
 test -x "$ext/SwipeLabKeyboard"
 test -s "$app/Assets.car"
+cmp ../lexicon/scowl/SCOWL.txt "$app/SCOWL.txt"
+cmp ../lexicon/scowl/SCOWL.txt "$ext/SCOWL.txt"
 python3 - "$app" "$ext" "$BUILD_NUMBER" <<'PY'
 import pathlib, plistlib, sys
 def read_info(path):

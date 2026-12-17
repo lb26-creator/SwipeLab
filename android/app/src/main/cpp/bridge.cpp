@@ -2,6 +2,11 @@
 #include <jni.h>
 #include "swipe.h"
 
+extern "C" JNIEXPORT jint JNICALL
+Java_org_example_swipelab_Ranker_prepare(JNIEnv*, jobject) {
+    return kb_prepare();
+}
+
 // Kotlin passes interleaved pairs and an ephemeral, bounded preceding context.
 // NewStringUTF is valid here because the ranker's output is ASCII.
 extern "C" JNIEXPORT jstring JNICALL

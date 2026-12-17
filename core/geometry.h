@@ -7,12 +7,13 @@
 
 namespace swipelab {
 
-// Experimental, for finite key-unit coordinates already resampled at equal
+// For finite key-unit coordinates already resampled at equal
 // arc lengths. Rounding a corner shortens the path and shifts subsequent
 // samples. Permit small local shifts along the template tangent,
 // but keep the endpoints and part of the original timing penalty.
 template<class Point, std::size_t N>
-float alignedError(const std::array<Point,N>& gesture, const std::array<Point,N>& shape) {
+float alignedError(const std::array<Point,N>& gesture, const std::array<Point,N>& shape,
+                   bool shortWord=false) {
     static_assert(N >= 2, "a gesture needs two endpoints");
     float total = 0.f;
     for (std::size_t i=0; i<N; ++i) {
@@ -33,8 +34,11 @@ float alignedError(const std::array<Point,N>& gesture, const std::array<Point,N>
         const float shift=std::clamp(residual/(length2+.04f),-1.5f,1.5f);
         gain+=shift*(2.f*residual-shift*length2);
     }
-    // Fade in the experimental discount above 0.2 keys RMS. At least
+    // Fade in the discount above 0.2 keys RMS. At least
     // 35% of the raw error remains even under perfect local alignment.
-    return raw-.65f*(1.f-.04f/raw)*gain/float(N);
+    // Two or three letters give few interior anchors. Keep alignment
+    // from rewarding a different turn merely because its endpoints fit.
+    const float discount=.65f*(1.f-.04f/raw)*gain/float(N);
+    return raw-(shortWord ? std::min(.09f,discount) : discount);
 }
 } // namespace swipelab

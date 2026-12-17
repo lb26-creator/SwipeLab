@@ -10,9 +10,9 @@ SOURCES = ("model/dialogue.txt", "model/work.txt")
 OUTPUT = ROOT / "core/lm_weights.h"
 
 
-def corpus():
+def corpus(sources=SOURCES):
     seen = set()
-    for name in SOURCES:
+    for name in sources:
         for line in (ROOT / name).read_text("ascii").splitlines():
             if not re.fullmatch(r"[a-z]{1,48}( [a-z]{1,48})+", line):
                 raise ValueError(f"invalid training sentence in {name}: {line!r}")
@@ -118,8 +118,16 @@ inline constexpr char pool[] =
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--clinc", action="store_true", help="write experiment under build/clinc")
     args = parser.parse_args()
-    result = render(list(corpus()))
+    if args.clinc:
+        OUTPUT = ROOT / "build/clinc/lm_weights.h"
+        OUTPUT.parent.mkdir(parents=True,exist_ok=True)
+        result = render(list(corpus(SOURCES + ("model/clinc.txt",))))
+        result = result.replace(b"// SPDX-License-Identifier: Apache-2.0",
+            b"// Experimental CLINC150 adaptation (CC BY 3.0). See model/CLINC150.md and CLINC150-LICENSE.txt.")
+    else:
+        result = render(list(corpus()))
     if args.check:
         if OUTPUT.read_bytes().replace(b"\r\n", b"\n") != result:
             raise SystemExit("stale weights: run python3 tools/train_lm.py")

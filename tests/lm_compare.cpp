@@ -20,7 +20,7 @@ struct Totals {
         first+=a; second+=b; fixes+=!a && b; losses+=a && !b; changed+=diff;
     }
     void print(const char* name) const {
-        std::cout<<name<<" n="<<count<<" V2="<<first<<" LM="<<second
+        std::cout<<name<<" n="<<count<<" control="<<first<<" LM="<<second
                  <<" fixes="<<fixes<<" losses="<<losses<<" score changes="<<changed<<"\n";
     }
 };
@@ -55,7 +55,7 @@ void compare(const char* path,std::size_t expected) {
         known+=swipelab::lm::id(t.target)!=0;
         supported+=seed.count(t.target);
     }
-    std::cout<<path<<" "<<expected<<" targets: "<<known<<" in LM, "<<supported<<" in gesture dictionary\n";
+    std::cout<<path<<" "<<expected<<" targets: "<<known<<" in LM, "<<supported<<" in original gesture dictionary\n";
     for (float gap:{.12f,.04f,.25f}) {
         Totals all, distant, supportedBoth, filtered, filteredDistant;
         for (const auto& t:trials) {
@@ -93,7 +93,7 @@ void compare(const char* path,std::size_t expected) {
         distant.print("Shared last three");
         filtered.print("Excluding overlap pairs");
         filteredDistant.print("Shared last three excluding overlap pairs");
-        supportedBoth.print("Both in swipe vocabulary");
+        supportedBoth.print("Both in original swipe vocabulary");
     }
 }
 

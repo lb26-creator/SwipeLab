@@ -12,6 +12,8 @@ android {
     compileSdk = 36
     ndkVersion = "28.2.13676358"
 
+    sourceSets.getByName("main").assets.srcDir("../../lexicon/scowl")
+
     defaultConfig {
         applicationId = "org.example.swipelab"
         minSdk = 26

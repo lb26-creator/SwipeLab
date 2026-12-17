@@ -1,11 +1,11 @@
 CXX ?= c++
 FLAGS = -std=c++17 -Wall -Wextra -Werror -pedantic -Icore
 SANITIZE = -O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined
-HEADERS = $(wildcard core/*.h)
+HEADERS = $(wildcard core/*.h) core/english.inc
 REFERENCE = tests/fixtures/seed-v1.tsv
 
 .PHONY: test sanitize clean check-inputs check-reference regenerate-reference
-test: check-lm check-inputs build/engine_tests build/rerank_tests experiments
+test: check-expanded check-lm check-inputs build/engine_tests build/rerank_tests experiments
 	./build/engine_tests
 	./build/rerank_tests
 
@@ -23,7 +23,7 @@ build/engine_tests build/rerank_tests build/engine_sanitize build/rerank_sanitiz
 	mkdir -p build
 	$(CXX) $(FLAGS) $(CXXFLAGS) -DSWIPELAB_SEED_ONLY $(BUILD_FLAGS) $(filter %.cpp,$^) -o $@
 
-sanitize: check-lm-sanitize sanitize-experiments check-inputs build/engine_sanitize build/rerank_sanitize
+sanitize: check-expanded-safe check-lm-sanitize sanitize-experiments check-inputs build/engine_sanitize build/rerank_sanitize
 	./build/engine_sanitize
 	./build/rerank_sanitize
 
@@ -45,7 +45,7 @@ regenerate-reference: build/engine_tests
 	./build/engine_tests --write-reference $(REFERENCE)
 
 clean:
-	rm -rf build/lm build/lm-safe build/model build/sanitized
+	rm -rf build/clinc build/lm build/lm-safe build/model build/sanitized
 	rm -f build/engine_tests build/rerank_tests build/engine_sanitize build/rerank_sanitize \
 		build/replay-a.tsv build/replay-b.tsv build/swapped.tsv build/swapped.log
 
@@ -64,7 +64,7 @@ $(BINS): build/model/%: tests/%.cpp
 $(SAFE): build/sanitized/%: tests/%.cpp
 $(BINS) $(SAFE): $(HEADERS) Makefile
 	mkdir -p $(@D)
-	$(CXX) $(FLAGS) $(CXXFLAGS) $(MODE) tests/$(@F).cpp $(if $(filter-out geometry,$(@F)),$(filter core/%.cpp,$^)) -o $@
+	$(CXX) $(FLAGS) $(CXXFLAGS) $(MODE) -DSWIPELAB_SMALL tests/$(@F).cpp $(if $(filter-out geometry,$(@F)),$(filter core/%.cpp,$^)) -o $@
 
 build/model/baseline: tests/contrast.cpp core/rerank.cpp $(HEADERS) Makefile
 	mkdir -p $(@D)
@@ -82,7 +82,7 @@ experiments sanitize-experiments:
 
 # Run both versions in the same process without sharing inline definitions.
 LM_TESTS = lm_tables lm_window lm_safety lm_gestures lm_compare
-LM_V2 = -DSWIPELAB_V2 -Dswipelab=swipelab_baseline -Dkb_rank=baseline_rank \
+LM_V2 = -DSWIPELAB_V2 -Dswipelab=swipelab_baseline -Dkb_rank=baseline_rank -Dkb_prepare=baseline_prepare \
         -Dkb_rank_filtered=baseline_filtered -Dkb_rerank=baseline_rerank
 .PHONY: check-lm check-lm-sanitize
 check-lm: $(addprefix build/lm/,$(LM_TESTS))
@@ -99,10 +99,52 @@ build/$(1)/v2_%.o: core/%.cpp $(HEADERS) Makefile
 	$$(CXX) $$(FLAGS) $$(CXXFLAGS) $(2) $$(LM_V2) -c $$< -o $$@
 build/$(1)/lm_safety: build/$(1)/swipe.o build/$(1)/rerank.o
 build/$(1)/lm_compare: build/$(1)/rerank.o build/$(1)/v2_rerank.o
-build/$(1)/lm_gestures: build/$(1)/swipe.o build/$(1)/v2_swipe.o
+build/$(1)/lm_gestures: build/$(1)/swipe.o build/$(1)/small.o
+build/$(1)/small.o: core/swipe.cpp $(HEADERS) Makefile
+	mkdir -p $$(@D)
+	$$(CXX) $$(FLAGS) $$(CXXFLAGS) $(2) -DSWIPELAB_SMALL -Dswipelab=swipelab_previous \
+		-Dkb_prepare=original_prepare -Dkb_rank=original_rank -Dkb_rank_filtered=original_filtered -c $$< -o $$@
 build/$(1)/lm_%: tests/lm_%.cpp tests/lm_overlap.h $(HEADERS) Makefile
 	mkdir -p $$(@D)
-	$$(CXX) $$(FLAGS) $$(CXXFLAGS) $(2) -pthread $$(filter %.cpp %.o,$$^) -o $$@
+	$$(CXX) $$(FLAGS) $$(CXXFLAGS) $(2) -pthread -Dbaseline_filtered=original_filtered $$(filter %.cpp %.o,$$^) -o $$@
 endef
 $(eval $(call lm_rules,lm,-O2))
 $(eval $(call lm_rules,lm-safe,$(SANITIZE)))
+
+.PHONY: check-expanded check-expanded-safe
+check-expanded: build/lm/probes build/lm/index build/lm/personal_words build/lm/coverage build/lm/confidence
+	./build/lm/probes
+	./build/lm/index
+	./build/lm/personal_words
+	./build/lm/coverage
+	./build/lm/coverage tests/coverage_fresh.txt
+	./build/lm/confidence
+check-expanded-safe: build/lm-safe/index build/lm-safe/personal_words
+	./build/lm-safe/index
+	./build/lm-safe/personal_words
+
+build/lm/coverage: tests/coverage.cpp build/lm/swipe.o build/lm/small.o
+	$(CXX) $(FLAGS) $(CXXFLAGS) -O2 $^ -o $@
+build/lm/confidence: tests/confidence.cpp core/swipe.cpp build/lm/small.o
+	$(CXX) $(FLAGS) $(CXXFLAGS) -O2 -DSWIPELAB_SMALL -DSWIPELAB_CONFIDENCE $^ -o $@
+build/lm/index build/lm/personal_words: MODE = -O2
+build/lm-safe/index build/lm-safe/personal_words: MODE = $(SANITIZE)
+build/lm/index build/lm-safe/index: tests/index.cpp core/swipe.cpp $(HEADERS) Makefile
+	mkdir -p $(@D)
+	$(CXX) $(FLAGS) $(CXXFLAGS) $(MODE) $< -o $@
+build/lm/personal_words: tests/personal_words.cpp build/lm/swipe.o
+build/lm-safe/personal_words: tests/personal_words.cpp build/lm-safe/swipe.o
+build/lm/personal_words build/lm-safe/personal_words:
+	$(CXX) $(FLAGS) $(CXXFLAGS) $(MODE) $^ -o $@
+
+# Keep the candidate model under build/. Never replace the keyboard weights.
+.PHONY: compare-corpus
+compare-corpus: check-inputs
+	python3 tools/train_lm.py --clinc
+	cp core/rerank.cpp core/rerank.h core/language_model.h core/lm_window.h core/grammar.h core/semantic.h core/scoring.h core/context.h core/seeds.h build/clinc/
+	$(CXX) $(FLAGS) $(CXXFLAGS) -O2 -Dkb_rerank=baseline_rerank -Dswipelab=original_model -c core/rerank.cpp -o build/clinc/control.o
+	$(CXX) -Ibuild/clinc $(FLAGS) $(CXXFLAGS) -O2 -DSWIPELAB_CLINC tests/lm_compare.cpp build/clinc/rerank.cpp build/clinc/control.o -o build/clinc/compare
+	./build/clinc/compare
+
+build/lm/probes: tests/engine.cpp build/lm/swipe.o
+	$(CXX) $(FLAGS) $(CXXFLAGS) -O2 -DSWIPELAB_EXPANDED_PROBES $^ -o $@

@@ -21,7 +21,11 @@ class TrainingText {
     }
 public:
     TrainingText() {
-        for (auto path:{"model/dialogue.txt","model/work.txt"}) {
+        for (auto path:{"model/dialogue.txt","model/work.txt"
+#ifdef SWIPELAB_CLINC
+                         ,"model/clinc.txt"
+#endif
+                       }) {
             std::ifstream in(path);
             if (!in) throw std::runtime_error("missing training data");
             for (std::string line;std::getline(in,line);) examples+=normalize(line)+"\n";

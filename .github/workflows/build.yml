@@ -2,7 +2,7 @@ name: Check native builds
 on:
   workflow_dispatch:
   push:
-    branches: ['ci/native-builds', 'sprint/01-input-engine']
+    branches: ['ci/native-builds', 'sprint/01-input-engine', 'experiment/expanded-english']
 
 permissions:
   contents: read
@@ -46,6 +46,8 @@ jobs:
           mkdir -p build
           swiftc -swift-version 5 ios/Keyboard/SwipeEditor.swift ios/Tests/main.swift -o build/ios-editor-tests
           ./build/ios-editor-tests
+          swiftc -swift-version 5 ios/Host/KeyboardTrial.swift ios/Tests/Comparison/main.swift -o build/comparison-tests
+          ./build/comparison-tests
       - name: Start simulator migration while building
         run: bash ios/ci/launch-simulator.sh --boot
       - run: command -v xcodegen || brew install xcodegen
