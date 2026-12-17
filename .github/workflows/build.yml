@@ -34,9 +34,7 @@ jobs:
           UBSAN_OPTIONS: halt_on_error=1
 
   ios:
-    # Exercise Apple silicon on the dictionary branch. Preserve the Intel
-    # TestFlight runner family for all existing branches and dispatches.
-    runs-on: ${{ github.ref == 'refs/heads/experiment/expanded-english' && 'macos-latest' || 'macos-26-intel' }}
+    runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -49,8 +47,6 @@ jobs:
           ./build/ios-editor-tests
           swiftc -swift-version 5 ios/Host/KeyboardTrial.swift ios/Tests/Comparison/main.swift -o build/comparison-tests
           ./build/comparison-tests
-      - name: Start simulator migration while building
-        run: bash ios/ci/launch-simulator.sh --boot
       # Recent Homebrew formulae build from source on the Intel runner.
       - name: Verify and install XcodeGen 2.49.1
         shell: bash
@@ -67,12 +63,6 @@ jobs:
           chmod +x "$binary"
           "$binary" version
           dirname "$binary" >> "$GITHUB_PATH"
-      - name: Build simulator app and keyboard
-        working-directory: ios
-        run: |
-          xcodegen generate
-          xcodebuild -project SwipeLab.xcodeproj -scheme SwipeLab -configuration Debug \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/sim" build
       - name: Archive for iPhone and verify the embedded keyboard
         env:
           BUILD_NUMBER: ${{ github.run_number }}
@@ -94,6 +84,15 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
+      # Archive first. A first-boot simulator can saturate an Intel runner.
+      - name: Build simulator app and keyboard for the runner architecture
+        working-directory: ios
+        run: |
+          xcodebuild -project SwipeLab.xcodeproj -scheme SwipeLab -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/sim" \
+            ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=YES build
+      - name: Start simulator
+        run: bash ios/ci/launch-simulator.sh --boot
       - name: Install and launch the practice app on an available iPhone simulator
         timeout-minutes: 18
         run: bash ios/ci/launch-simulator.sh
