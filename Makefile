@@ -148,3 +148,9 @@ compare-corpus: check-inputs
 
 build/lm/probes: tests/engine.cpp build/lm/swipe.o
 	$(CXX) $(FLAGS) $(CXXFLAGS) -O2 -DSWIPELAB_EXPANDED_PROBES $^ -o $@
+
+.PHONY: sweep
+sweep: check-inputs build/lm/all_words
+	./build/lm/all_words
+build/lm/all_words: tests/all_words.cpp build/lm/swipe.o
+	$(CXX) $(FLAGS) $(CXXFLAGS) -O2 $^ -o $@

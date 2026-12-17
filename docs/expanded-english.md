@@ -23,6 +23,8 @@ Linux, optimized C++17. Both rankers received the same prefix and coordinates. T
 | Second set, 360 noisy from existing words | 332 | 336 | 359 | 5 | 1 |
 | Second set, 1,080 noisy from new words | 0 | 963 | 1,062 | 963 | 0 |
 
+An additional full sweep used one ideal path per spelling with an empty sentence prefix. It returned 115,536 of 126,720 first (91.2 percent) and 124,871 in the top three (98.5 percent). Uniform spelling weights overrepresent unusual words relative to ordinary messages.
+
 The second set is deliberately broad. New words explain 963 of its 968 fixes. On the development set's 896 noisy paths for existing words, first choices slipped from 870 to 865. On the older stress set of 2,496 noisy gestures for confusable words, first choices fell from 1,940 to 1,924 (52 fixes and 68 new mistakes). The intended word fell outside the top three 113 times, up from 52. Deliberately ambiguous gestures improved from 213 to 215 out of 390. Wider coverage still creates competition for familiar words. Retest on a phone before considering daily use.
 
 One Linux run measured roughly 33 ms to initialize the index and a median of 0.65 ms with 95th percentile 2.18 ms for warm, noisy paths on the second set. These measurements exclude UI work and are not device latency or battery measurements. The index test checks every added spelling and compares 28 ordered results with a full scan. First-choice probes cover the money/mother, other/mother, yep/Terri, does/this, and/abs and rose/else cases. The legacy suites retain their original vocabulary and ordered fixtures.
@@ -52,6 +54,7 @@ make test
 make check-reference
 make sanitize
 make compare-corpus
+make sweep
 ~~~
 
 The C++ helper in [personal_words.h](../core/personal_words.h) supports up to 32 explicit additions in an opted-in ordinary field. A host must reset it at field changes, blur and withdrawal. It is tested through kb_rank_personal and remains outside both mobile UIs. No automatic learning is enabled.
