@@ -19,6 +19,7 @@
 #define SWIPELAB_CONFIDENCE
 #endif
 #include "english.inc"
+#include "competition.h"
 #endif
 
 #include <algorithm>
@@ -212,7 +213,8 @@ bool collect(const float* xy, int count, Text context, Text blocked,
     const auto history = swipelab::preceding(context);
     const swipelab::Scoring scoring(history,context);
     auto consider=[&](Text display, Text normalized, float prior, const Curve& shape,
-                      const swipelab::Evidence* evidence, bool custom=false) {
+                      const swipelab::Evidence* evidence, bool custom=false,
+                      [[maybe_unused]] bool supplemental=false) {
         const float start=squared(gesture.front(),shape.front());
         const float finish=squared(gesture.back(),shape.back());
         if (start>4.f || finish>4.f) return;
@@ -224,7 +226,15 @@ bool collect(const float* xy, int count, Text context, Text blocked,
         error/=float(gesture.size());
 #endif
         if(error>1.65f || blockedBy(blocked,display)) return;
-        const float base=1.85f*error+.34f*(start+finish)-prior;
+        const float geometry=1.85f*error+.34f*(start+finish);
+        float base=geometry-prior;
+#ifndef SWIPELAB_SMALL
+        if (supplemental) base+=swipelab::competitionPenalty(normalized,prior,geometry);
+        // The residual can save at most half the aligned error. Allow
+        // rounding slack in the bound before computing the neighborhood.
+        if (base-.5f*error-1.611f>=best.back().cost) return;
+        base+=swipelab::localResidual(gesture,shape,error,start,finish,normalized.size());
+#endif
         if (base-1.61f>=best.back().cost) return;
         float hint=WithContext ? scoring.boost(normalized,evidence) : 0.f;
 #ifdef SWIPELAB_CONFIDENCE
@@ -255,7 +265,7 @@ bool collect(const float* xy, int count, Text context, Text blocked,
 #ifndef SWIPELAB_SMALL
     englishIndex().search(gesture,[&]{ return best.back().cost; },
         [&](Text word,float prior,const Curve& shape) {
-            consider(word,word,prior,shape,swipelab::lookup(std::string(word)));
+            consider(word,word,prior,shape,swipelab::lookup(std::string(word)),false,true);
         });
 #endif
     if (personal) personal->each([&](Text word) {

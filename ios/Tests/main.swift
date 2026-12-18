@@ -306,3 +306,13 @@ test("iOS flagged choice cancels on field change and leaves later swipes alone")
     precondition(r.deliver(next, ["duck", "fuck"]) == .inserted)
     precondition(r.host.operations == [" duck"])
 }
+
+test("iOS confirmation matches whole words and respects name spelling") { r in
+    precondition(ChoicePolicy.requiresPick("DiCk"))
+    for word in ["Dickens", "Dickinson", "shirts", "shiitake"] {
+        precondition(!ChoicePolicy.requiresPick(word))
+        let token = r.start()
+        precondition(r.deliver(token, [word]) == .inserted)
+        precondition(r.host.operations.last == " " + word)
+    }
+}

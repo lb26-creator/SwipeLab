@@ -3,6 +3,9 @@
 // (public C symbols renamed) and the candidate engine. Keep these prompts
 // out of modeling inputs. Repeated paths are not independent human trials.
 #include "swipe.h"
+#ifdef SWIPELAB_DIAGNOSTICS
+#include "diagnostic.h"
+#endif
 #include "lm_overlap.h"
 #include <algorithm>
 #include <chrono>
@@ -151,6 +154,10 @@ struct Stats {
 };
 struct Comparison {
     Stats base,next;
+#ifdef SWIPELAB_DIAGNOSTICS
+    int plain=0,withContext=0,rescues=0,harms=0,absent=0,deep=0;
+    int baseThree=0,contextThree=0;
+#endif
     int fixes=0,losses=0;
     std::set<std::string> regressions,misses;
     void compare(const Path& p,const char* context,const std::string& target) {
@@ -162,6 +169,21 @@ struct Comparison {
         const bool was=old.first==target,now=current.first==target;
         fixes+=!was && now;
         losses+=was && !now;
+#ifdef SWIPELAB_DIAGNOSTICS
+        kb_diagnostic ranks{};
+        if (!kb_diagnose(p.data(),int(p.size()/2),context,target.c_str(),&ranks) ||
+            (ranks.control_rank==0)!=(ranks.context_rank==0))
+            throw std::runtime_error("invalid paired diagnostic");
+        const bool hit=ranks.control_rank==1,adjusted=ranks.context_rank==1;
+        plain+=hit;
+        withContext+=adjusted;
+        rescues+=!hit && adjusted;
+        harms+=hit && !adjusted;
+        absent+=ranks.control_rank==0;
+        deep+=ranks.control_rank>3 && adjusted;
+        baseThree+=ranks.control_rank>0 && ranks.control_rank<=3;
+        contextThree+=ranks.context_rank>0 && ranks.context_rank<=3;
+#endif
         if (!now) {
             std::string example=std::string(context)+"["+target+"] got "+
                 (current.first.empty()?"<none>":current.first);
@@ -169,7 +191,15 @@ struct Comparison {
         }
     }
     void print(const char* label) {
+#ifdef SWIPELAB_DIAGNOSTICS
+        std::cout<<label<<" fixed-list n="<<base.ns.size()<<" host first "<<plain
+                 <<" context first "<<withContext<<" fixes "<<rescues<<" harms "<<harms
+                 <<" missing "<<absent<<" rescued from below third "<<deep
+                 <<" top three "<<baseThree<<" -> "<<contextThree<<"\n";
+        std::cout<<label<<" n="<<base.ns.size()<<" expanded baseline";
+#else
         std::cout<<label<<" n="<<base.ns.size()<<" small";
+#endif
         base.print();
         std::cout<<" | candidate";
         next.print();

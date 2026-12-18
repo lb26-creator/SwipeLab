@@ -131,7 +131,7 @@
     },
     {
       "path": "tests/lm_gestures.cpp",
-      "sha256": "e8d0bd4bb64a106a89bfb3a75f6175895da0ec4ff7dea39d71756ffebfa3d18f",
+      "sha256": "3ecaedb6e97bf8c4fba34269e36a319c722647e5d857737537ce86acc43a33ac",
       "origin": "SwipeLab offline language model experiment, December 2026",
       "purpose": "Synthetic swipe benchmark with original paired prompts. Exclude from training.",
       "use": "regression",

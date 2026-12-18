@@ -19,6 +19,31 @@ final class KeyboardViewController: UIInputViewController {
     private var hiddenWords = Set<String>()
     private let editor = SwipeEditor()
     private var keyboardHeight: NSLayoutConstraint?
+    #if SWIPELAB_PERSONAL
+    private lazy var personal = PersonalPanel(
+        field: { [weak self] in self?.ordinaryField() },
+        invalidate: { [weak self] in self?.setPage(.letters) }
+    )
+
+    // Re-read the document identity after evaluating traits and the editor
+    // anchor. A missing trait must not grant access to private additions.
+    private func ordinaryField() -> UUID? {
+        let proxy = textDocumentProxy
+        let id = proxy.documentIdentifier
+        let content: UITextContentType? = proxy.textContentType ?? nil
+        guard PersonalVocabulary.allows(
+            secure: proxy.isSecureTextEntry,
+            standardKeyboard: proxy.keyboardType == UIKeyboardType.default,
+            correctionAllowed: proxy.autocorrectionType == UITextAutocorrectionType.default ||
+                proxy.autocorrectionType == UITextAutocorrectionType.yes,
+            spellingAllowed: proxy.spellCheckingType == UITextSpellCheckingType.default ||
+                proxy.spellCheckingType == UITextSpellCheckingType.yes,
+            markedContentType: content?.rawValue.isEmpty == false
+        ), currentAnchor(proxy)?.document == id, textDocumentProxy.documentIdentifier == id
+        else { return nil }
+        return id
+    }
+    #endif
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -82,6 +107,9 @@ final class KeyboardViewController: UIInputViewController {
         onceWidth.isActive = true
         mode.widthAnchor.constraint(equalToConstant: 70).isActive = true
         root.addArrangedSubview(strip)
+        #if SWIPELAB_PERSONAL
+        root.addArrangedSubview(personal.row)
+        #endif
         root.addArrangedSubview(board)
 
         board.onBegin = { [weak self] in self?.beginSwipe() }
@@ -119,6 +147,9 @@ final class KeyboardViewController: UIInputViewController {
         }, for: .touchUpInside)
         let enter = key("return", label: "Return") { $0.insertLiteral("\n") }
         let delete = key("", label: "Delete") { controller in
+            #if SWIPELAB_PERSONAL
+            if controller.personal.consumeBackspace() { return }
+            #endif
             // A pending gesture or candidate strip consumes this explicit tap.
             let pending = controller.editor.isPending || controller.editor.pickOnce
             controller.board.cancelPan()
@@ -147,6 +178,9 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        #if SWIPELAB_PERSONAL
+        personal.setVisible(true)
+        #endif
         if keyboardHeight == nil {
             let constraint = view.heightAnchor.constraint(equalToConstant: 274)
             constraint.priority = UILayoutPriority(999)
@@ -159,10 +193,18 @@ final class KeyboardViewController: UIInputViewController {
     override func viewWillLayoutSubviews() {
         super.viewWillLayoutSubviews()
         globe.isHidden = !needsInputModeSwitchKey
-        keyboardHeight?.constant = traitCollection.verticalSizeClass == .compact ? 202 : 274
+        let base: CGFloat = traitCollection.verticalSizeClass == .compact ? 202 : 274
+        #if SWIPELAB_PERSONAL
+        keyboardHeight?.constant = base + 48
+        #else
+        keyboardHeight?.constant = base
+        #endif
     }
 
     override func viewWillDisappear(_ animated: Bool) {
+        #if SWIPELAB_PERSONAL
+        personal.setVisible(false)
+        #endif
         hiddenWords.removeAll()
         board.cancelPan()
         discard()
@@ -172,17 +214,26 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
         reset()
+        #if SWIPELAB_PERSONAL
+        personal.revoke()
+        #endif
         super.viewWillTransition(to: size, with: coordinator)
     }
 
     override func selectionDidChange(_ textInput: UITextInput?) {
         super.selectionDidChange(textInput)
         reset()
+        #if SWIPELAB_PERSONAL
+        personal.refresh()
+        #endif
     }
 
     override func textDidChange(_ textInput: UITextInput?) {
         super.textDidChange(textInput)
         reset()
+        #if SWIPELAB_PERSONAL
+        personal.refresh()
+        #endif
     }
 
     private func configure(_ button: UIButton) {
@@ -315,6 +366,10 @@ final class KeyboardViewController: UIInputViewController {
         guard button.superview === suggestions,
               let word = button.title(for: .normal),
               editor.isChoosing(at: currentAnchor(textDocumentProxy)) else { return false }
+        #if SWIPELAB_PERSONAL
+        guard personal.canSwipe else { discard(); return false }
+        if personal.contains(word) { return personal.removeCandidate(word) }
+        #endif
         hiddenWords.insert(word.lowercased())
         announce("Hid \(word). Hold the mode button to reset.")
         return true
@@ -339,6 +394,9 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func beginSwipe() {
+        #if SWIPELAB_PERSONAL
+        guard personal.canSwipe else { discard(); return }
+        #endif
         if !manualShift { refreshCase(swipe: true) }
         editor.begin(at: currentAnchor(textDocumentProxy), instant: instant, shifted: board.shifted,
                      uppercaseAll: board.shifted && capitalization == .uppercase)
@@ -347,8 +405,17 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func endSwipe(_ xy: [Float]) {
+        #if SWIPELAB_PERSONAL
+        guard personal.canSwipe else { discard(); return }
+        #endif
         guard let request = editor.lift(at: currentAnchor(textDocumentProxy)) else { return }
+        #if SWIPELAB_PERSONAL
+        let words = Ranker.words(for: xy, preceding: request.preceding, hidden: hiddenWords,
+                                 personal: personal.payload)
+        guard personal.canSwipe else { discard(); return }
+        #else
         let words = Ranker.words(for: xy, preceding: request.preceding, hidden: hiddenWords)
+        #endif
         let proxy = textDocumentProxy
         let result = editor.complete(request.token, words: words, at: currentAnchor(proxy)) {
             proxy.insertText($0)
@@ -357,6 +424,9 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func choose(_ word: String, token: UUID) {
+        #if SWIPELAB_PERSONAL
+        guard personal.canSwipe else { discard(); return }
+        #endif
         let proxy = textDocumentProxy
         let result = editor.choose(token, word: word, at: currentAnchor(proxy)) {
             proxy.insertText($0)
@@ -383,9 +453,16 @@ final class KeyboardViewController: UIInputViewController {
                 let shown = displayWord(word)
                 let button = key(shown, label: "Insert " + shown) { $0.choose(word, token: token) }
                 enableHold(button, action: #selector(heldCandidate(_:)))
-                button.accessibilityHint = "Hold to hide for this keyboard session."
+                #if SWIPELAB_PERSONAL
+                let custom = personal.contains(word)
+                #else
+                let custom = false
+                #endif
+                button.accessibilityHint = custom ? "Hold to remove this personal word." :
+                    "Hold to hide for this keyboard session."
+                let action = (custom ? "Remove personal word " : "Hide ") + shown
                 button.accessibilityCustomActions = [
-                    UIAccessibilityCustomAction(name: "Hide " + shown) { [weak self, weak button] _ in
+                    UIAccessibilityCustomAction(name: action) { [weak self, weak button] _ in
                         guard let self = self, let button = button else { return false }
                         return self.hideCandidate(button)
                     }
@@ -403,6 +480,12 @@ final class KeyboardViewController: UIInputViewController {
         board.cancelPan()
         discard()
         let value = board.shifted ? letter.uppercased() : letter
+        #if SWIPELAB_PERSONAL
+        if personal.consume(value) {
+            setShift(false)
+            return
+        }
+        #endif
         let next = page.afterInserting(letter)
         textDocumentProxy.insertText(value)
         if page != next { setPage(next) } else { refreshCase() }

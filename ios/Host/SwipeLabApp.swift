@@ -53,9 +53,9 @@ private struct PracticeView: View {
                     Text("Return to this field. Hold the globe key and choose SwipeLab.")
                 }
                 Section("How it works") {
-                    Text("Instant inserts a word when you lift your finger. Tap Instant to switch to Pick and choose from suggestions. Tap letters to spell any missing word.")
+                    Text("Instant normally inserts on lift. Tap Pick once to review the next swipe, or tap Instant to choose every word. Some sensitive first choices always wait for a tap.")
                     Text("In Pick, hold a suggestion to hide it for this keyboard session. Hold Pick or Instant to restore all hidden words.")
-                    Text("This prototype uses a US English word list. Tap to enter an unfamiliar spelling. The extension works offline. This app keeps practice text in memory only.")
+                    Text("Use 123 for amounts and punctuation. Tap letters to spell a missing word. The extension works offline. This app keeps practice text in memory only.")
                 }
             }
             .navigationTitle("SwipeLab")

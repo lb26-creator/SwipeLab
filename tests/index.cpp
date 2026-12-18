@@ -81,6 +81,36 @@ std::vector<RawWord> unpack(const Vocabulary& seed) {
     return all;
 }
 
+void checkCompetition() {
+    using swipelab::competitionPenalty;
+    require(competitionPenalty("test",-.35f,0.f)==0.f,"strong match stays unaffected");
+    const float backed=competitionPenalty("the",0.f,1.f);
+    const float unseen=competitionPenalty("qivora",0.f,1.f);
+    const float listOnly=competitionPenalty("qivora",-.35f,1.f);
+    require(0<=backed && backed<unseen && unseen<listOnly,"model support order");
+    for(float prior:{0.f,-.35f,-.65f}) {
+        float previous=0.f;
+        for(int i=0;i<=100;++i) {
+            const float penalty=competitionPenalty("table",prior,i*.02f);
+            require(penalty>=previous && penalty<=.35f,"bounded monotone prior penalty");
+            previous=penalty;
+        }
+    }
+    Curve shape,gesture;
+    require(spell("telephone",shape),"curve setup");
+    gesture=shape;
+    for(size_t i=0;i<gesture.size();++i) gesture[i]=shape[std::min(i+2,shape.size()-1)];
+    const float err=swipelab::alignedError(gesture,shape);
+    const float adjustment=swipelab::localResidual(gesture,shape,err,.3f,.3f,9);
+    require(adjustment<0.f && adjustment>=-.50f*err,"local shift and score bound");
+    float raw=0;
+    for (size_t i=0;i<gesture.size();++i) raw+=squared(gesture[i],shape[i]);
+    require(1.85f*err+adjustment+1e-5f>=1.85f*.35f*raw/gesture.size(),"index bound");
+    require(swipelab::localResidual(gesture,shape,err,.3f,.3f,3)==0 &&
+            swipelab::localResidual(gesture,shape,err,1.f,.3f,9)==0 &&
+            swipelab::localResidual(gesture,shape,err,0.f,0.f,9)==0,"anchor guards");
+}
+
 void compare(const Vocabulary& seed,const std::vector<RawWord>& all,
              const std::vector<Point>& path,const char* prefix,const char* veto) {
     Curve trace;
@@ -89,7 +119,7 @@ void compare(const Vocabulary& seed,const std::vector<RawWord>& all,
     const swipelab::Scoring scoring(history,prefix);
     struct Match { float cost=1e9f; Text word{}; };
     std::array<Match,3> best{};
-    auto score=[&](Text word,Text key,float prior,const Curve& curve) {
+    auto score=[&](Text word,Text key,float prior,const Curve& curve,bool supplemental) {
         const float a=squared(trace.front(),curve.front()), b=squared(trace.back(),curve.back());
         if (a>4.f || b>4.f) return;
 #ifdef SWIPELAB_ALIGNMENT
@@ -105,11 +135,14 @@ void compare(const Vocabulary& seed,const std::vector<RawWord>& all,
         if (history.suffix[1].empty()) boost=std::min(boost,.45f);
         boost=swipelab::guardedBoost(mse,a+b,boost);
 #endif
-        Match candidate{1.85f*mse+.34f*(a+b)-prior-boost,word};
+        const float geometry=1.85f*mse+.34f*(a+b);
+        const float extra=supplemental ? swipelab::competitionPenalty(key,prior,geometry) : 0.f;
+        const float residual=swipelab::localResidual(trace,curve,mse,a,b,key.size());
+        Match candidate{geometry-prior+extra+residual-boost,word};
         for (auto& slot:best) if (candidate.cost<slot.cost) std::swap(slot,candidate);
     };
-    for (const auto& e:seed.entries) score(e.display,e.normalized,.9f*e.prior,e.shape);
-    for (const auto& e:all) score(e.word,e.word,e.prior,e.shape);
+    for (const auto& e:seed.entries) score(e.display,e.normalized,.9f*e.prior,e.shape,false);
+    for (const auto& e:all) score(e.word,e.word,e.prior,e.shape,true);
     std::string expected;
     int count=0;
     for (auto slot:best) if (!slot.word.empty()) {
@@ -126,6 +159,7 @@ void compare(const Vocabulary& seed,const std::vector<RawWord>& all,
 }
 
 int main() {
+    checkCompetition();
     const auto seed=vocabulary();
     const auto all=unpack(seed);
     size_t checked=0;

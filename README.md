@@ -10,9 +10,17 @@ This is a source prototype with 126,720 swipeable US English spellings. No relea
 
 See the [expanded dictionary results, source terms and limitations](docs/expanded-english.md), [previous offline language model](docs/offline-lm.md) and [iPhone comparison trial](docs/device-trial.md). The [SCOWL notice](lexicon/scowl/SCOWL.txt) and [CLINC150 attribution](model/CLINC150.md) apply to their respective data.
 
+## Internal iPhone candidate · 0.1.0 (3)
+
+Start with [Build 3 evaluation and limitations](docs/build-3.md). The development branch builds an unsigned archive. Installation requires a separately authorized [internal upload from main](docs/testflight.md). The earlier TestFlight build 2 used a smaller engine.
+
+- **Test predictions** measures first choices with and without context on the same swipe, using 24 fictional prompts and a standalone ranking API.
+- **Compare keyboards** keeps the 29-word check and adds an [80-word paired session](docs/device-trial.md) per keyboard.
+- The iPhone extension adds **123**, **#+=**, automatic case where requested and **Pick once**. For a short list of potentially offensive first choices it asks for a tap even in Instant. No candidate is silently replaced.
+
 ## What you can try
 
-- **Instant** inserts the top match on lift. The keyboard never revisits that word on a later swipe.
+- **Instant** normally inserts the top match on lift. The keyboard never revisits that word on a later swipe.
 - **Pick** lets you choose among up to three matches before inserting anything. Tap the mode button to switch.
 - Hold a candidate in Pick to hide it for the session. Hold the mode button to restore the list. Hiding a word never affects literal tap typing.
 - If the trace has no suitable match, type the letters manually. For single-letter words, tap the key.
@@ -37,9 +45,9 @@ These are engineering fixtures. The example phrases are present in the seed data
 | Shared engine | From the repository root, run `make test` with Make, Python 3 and a C++17 compiler. `make sanitize` runs the same engine suite under AddressSanitizer and UndefinedBehaviorSanitizer. |
 | iOS | See [iOS setup](ios/README.md) for XcodeGen, Swift, the practice app and the keyboard extension. |
 | Android | See [Android setup](android/README.md) for Kotlin, Gradle, CMake, the practice app and input method service. |
-| GitHub | Run **Check native builds** manually or push to `ci/native-builds`. It tests the engine, builds the iOS simulator host and device archive, and saves an unsigned IPA and Android debug APK for seven days. Apple signing is a separate manual workflow. |
+| GitHub | Run **Check native builds** manually or push to `build/3-testflight`. It tests the engine, builds the iOS simulator host and device archive, and saves an unsigned IPA and Android debug APK for seven days. Apple signing is a separate manual workflow. |
 
-Keep the directory layout intact. Both mobile clients compile the same [C++ source](core/swipe.cpp) behind a narrow [C interface](core/swipe.h). iOS uses a bridging header. Android uses JNI. Platform code owns editing. The engine only returns candidate words.
+Keep the directory layout intact. Both mobile clients compile the same [C++ gesture engine](core/swipe.cpp) behind a narrow [C interface](core/swipe.h). The new iPhone host exercise also links the standalone reranker. iOS uses a bridging header. Android uses JNI. Platform code owns editing. The engine only returns candidate words.
 
 ## How the experiment works
 
@@ -50,7 +58,7 @@ Keep the directory layout intact. Both mobile clients compile the same [C++ sour
 
 ## Limits and next milestone
 
-The wider dictionary increases competition between similar paths. Single-letter words require taps. There is no persistent learning, no undo of a whole swipe and no candidate strip after Instant commits. [Internal TestFlight upload 2](https://github.com/lb26-creator/SwipeLab/actions/runs/49396343735) used the earlier source revision a1edaa19. It does not contain these changes. Verify installation and behavior separately on hardware.
+The wider dictionary increases competition between similar paths. Build 3 adjusts the cost of weak matches and accounts for rounded corners. Single-letter words require taps. The system keyboard has no persistent learning, whole-swipe undo or post-commit candidate strip. One-tap revision and undo are confined to the app’s prediction exercise. [Internal TestFlight upload 2](https://github.com/lb26-creator/SwipeLab/actions/runs/49396343735) used the earlier source revision a1edaa19. It does not contain these changes. Verify installation and behavior separately on hardware.
 
 Next, measure real swipes on fresh phrases, especially familiar words with new competitors. Test explicit personal words before wiring them into the mobile clients. Retain the zero automatic rewrites invariant in every mode. See [product and test plan](docs/plan.md).
 
