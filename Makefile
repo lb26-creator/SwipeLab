@@ -154,3 +154,21 @@ sweep: check-inputs build/lm/all_words
 	./build/lm/all_words
 build/lm/all_words: tests/all_words.cpp build/lm/swipe.o
 	$(CXX) $(FLAGS) $(CXXFLAGS) -O2 $^ -o $@
+
+# The paired shortlist is available only to the practice app and native tests.
+.PHONY: check-build3 check-build3-safe
+test: check-build3
+sanitize: check-build3-safe
+check-build3: build/lm/diagnostic build/lm/mobile_personal
+check-build3-safe: build/lm-safe/diagnostic build/lm-safe/mobile_personal
+check-build3 check-build3-safe:
+	@set -e; for bin in $^; do ./$$bin; done
+
+build/lm/diagnostic build/lm/mobile_personal: MODE = -O2
+build/lm-safe/diagnostic build/lm-safe/mobile_personal: MODE = $(SANITIZE)
+build/lm/diagnostic build/lm-safe/diagnostic: tests/diagnostic.cpp core/swipe.cpp core/rerank.cpp $(HEADERS)
+	mkdir -p $(@D)
+	$(CXX) $(FLAGS) $(CXXFLAGS) $(MODE) -DSWIPELAB_DIAGNOSTICS $(filter %.cpp,$^) -o $@
+build/lm/mobile_personal build/lm-safe/mobile_personal: tests/mobile_personal.cpp core/swipe.cpp core/mobile_personal.cpp $(HEADERS)
+	mkdir -p $(@D)
+	$(CXX) $(FLAGS) $(CXXFLAGS) $(MODE) $(filter %.cpp,$^) -o $@

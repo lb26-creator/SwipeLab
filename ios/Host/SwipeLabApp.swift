@@ -30,7 +30,7 @@ private struct PracticeView: View {
                     TextEditor(text: $practice)
                         .focused($focused)
                         .autocorrectionDisabled()
-                        .textInputAutocapitalization(.never)
+                        .textInputAutocapitalization(.sentences)
                         .frame(minHeight: 94)
                         .accessibilityLabel("Practice field")
                     HStack {
@@ -43,10 +43,12 @@ private struct PracticeView: View {
                     }
                     .buttonStyle(.borderless)
                 }
-                Section("Device test") {
+                Section("Device tests") {
+                    NavigationLink("Test predictions") { PredictionLabView() }
                     NavigationLink("Compare keyboards") { KeyboardTrialView() }
                 }
                 Section("Enable the keyboard") {
+                    Text("Leave Full Access off. Both exercises work offline. Use only the sample text.")
                     Text("In Settings, open General › Keyboard › Keyboards › Add New Keyboard and choose SwipeLab.")
                     Text("Return to this field. Hold the globe key and choose SwipeLab.")
                 }
@@ -57,6 +59,7 @@ private struct PracticeView: View {
                 }
             }
             .navigationTitle("SwipeLab")
+            .onDisappear { practice = "" }
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     if focused { Button("Done") { focused = false } }

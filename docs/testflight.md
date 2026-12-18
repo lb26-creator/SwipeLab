@@ -4,6 +4,12 @@ GitHub hosts the Mac, Xcode builds the release archive, and Apple handles distri
 
 **Keep Apple credentials out of the repository, issues, screenshots, chat and build logs.** Only the manual signing step uses the private key. Ordinary builds need no Apple credentials.
 
+## Build 3 checkpoint
+
+For existing internal testers, start here and then jump to step 4. Pushes to `build/3-testflight` and `main` run [Check native builds](../.github/workflows/build.yml). The iOS job uses the same [pinned XcodeGen download](../ios/ci/install-xcodegen.sh) as the release job. It verifies 0.1.0 (3) in the app and keyboard, embedded notices, bundle IDs, the extension type and Full Access off. The unsigned IPA checksum appears in the packaging log. The simulator checks host launch only.
+
+For a candidate, retain the tested commit SHA, native workflow run URL and IPA checksum together. Review the diff against main and check the engine, Android and iOS jobs. Merging and distributing are separate owner decisions. The signed job can run only on main, so a candidate on a development branch requires a reviewed merge before step 4. Run the checks on the resulting main SHA. A different merge SHA needs its own record.
+
 ## 1. Register the two identifiers once
 
 Open [Apple Developer › Identifiers](https://developer.apple.com/account/resources/identifiers/list). For each row choose **+**, **App IDs**, **App**, then **Explicit**. Use the same Apple team for both. Leave optional capabilities off.
@@ -38,11 +44,12 @@ Do not grant access to someone asking for the key in chat. If exposed, revoke it
 
 ## 4. Upload the internal build
 
-1. Open [Actions › Internal TestFlight](https://github.com/lb26-creator/SwipeLab/actions/workflows/testflight.yml). Choose **Run workflow**, select **main**, and start a new run. On a phone, request the desktop site if GitHub hides the controls.
-2. Confirm the commit and approve **Review deployments** for **testflight** if prompted. The runner builds the same unsigned archive checked by native CI. Only the final step requests automatic signing and upload. Xcode may create or update provisioning profiles. App Store release and external testing are disabled for this export.
-3. Wait for Apple to process the build in **App Store Connect › Apps › SwipeLab › TestFlight**. Address any Apple processing or compliance notices. A green native CI run alone does not verify this account-specific step.
+1. Check that **0.1.0 (3)** is still unused in App Store Connect. Copy the full lowercase 40-character commit SHA from the successful native run on **main**. If main has changed, review and check the new SHA first.
+2. When the owner authorizes internal distribution, open [Actions › Internal TestFlight](https://github.com/lb26-creator/SwipeLab/actions/workflows/testflight.yml). Choose **Run workflow**, select **main**, and paste that exact SHA into **source_sha**. A mismatch stops the run before signing. The workflow repeats all native checks at this commit without Apple secrets.
+3. Compare the run's SHA to the reviewed commit before approving **Review deployments › testflight**. The protected job builds a fresh archive from that same commit, validates the app and keyboard, then requests cloud signing and internal upload. It never imports a candidate artifact. Xcode may create or update provisioning profiles. This export excludes the App Store and external testing.
+4. Wait for Apple to process the build in **App Store Connect › Apps › SwipeLab › TestFlight**. Check the version, build and internal group. Address any processing or compliance notices. The native checks alone cannot verify installation.
 
-Each new workflow run increments the build number. Use **Run workflow** again for a new upload. Re-running an existing run reuses its number. If another pipeline already used that number, advance the build numbering before uploading.
+The workflow run number no longer determines Apple's build number. If the upload outcome is uncertain, check App Store Connect before retrying. A rerun uses the same number. For a later build, update the project versions in [project.yml](../ios/project.yml) and their independent checks in [archive.sh](../ios/ci/archive.sh) together. Rebuild and review that revision before signing.
 
 ## 5. Install and try it
 
@@ -54,6 +61,7 @@ Open SwipeLab once. In **Settings › General › Keyboard › Keyboards › Add
 
 | Symptom | First check |
 | --- | --- |
+| Source check failed | Use the exact reviewed main commit, without a shortened SHA or extra spaces. |
 | Run is waiting | Open the run and review the deployment request. |
 | Missing key or invalid ID | Check the four environment secret names and that the private key retained its line breaks. |
 | Signing error | Check the team, both explicit App IDs, provisioning and cloud distribution permissions. Do not revoke existing certificates to clear this error. |

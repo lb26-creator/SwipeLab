@@ -1,6 +1,11 @@
 name: Internal TestFlight
 on:
   workflow_dispatch:
+    inputs:
+      source_sha:
+        description: Full 40-character SHA of the reviewed main commit
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -10,7 +15,27 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  verify-source:
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - name: Require the exact reviewed main commit
+        env:
+          REVIEWED_SHA: ${{ inputs.source_sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" != refs/heads/main || ! "$REVIEWED_SHA" =~ ^[0-9a-f]{40}$ || "$REVIEWED_SHA" != "$GITHUB_SHA" ]]; then
+            echo "::error::Select main and provide its current reviewed commit SHA."
+            exit 1
+          fi
+
+  # Rebuild and test this exact commit with no deployment environment.
+  native:
+    needs: verify-source
+    uses: ./.github/workflows/build.yml
+
   upload:
+    needs: native
     if: github.ref == 'refs/heads/main'
     runs-on: macos-26-intel
     environment: testflight
@@ -19,14 +44,13 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Install project generator
-        run: command -v xcodegen || brew install xcodegen
+      - name: Verify and install XcodeGen 2.49.1
+        run: bash ios/ci/install-xcodegen.sh
       - name: Build and validate the iPhone archive
-        env:
-          BUILD_NUMBER: ${{ github.run_number }}
         run: bash ios/ci/archive.sh
       - name: Request cloud signing and upload only for internal testing
         env:
+          REVIEWED_SHA: ${{ inputs.source_sha }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}

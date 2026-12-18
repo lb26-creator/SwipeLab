@@ -207,3 +207,102 @@ test("iOS wrong first choice stays committed after another gesture") { r in
     precondition(r.deliver(second, ["works"]) == .inserted)
     precondition(r.host.operations == ["This", " works"] && r.host.text == "This works")
 }
+
+test("iOS Pick once keeps the host untouched until choosing, then resumes Instant") { r in
+    r.host.before = "Call my"
+    r.host.after = ""
+    r.editor.armPickOnce()
+    let first = r.start()
+    precondition(!r.editor.pickOnce)
+    precondition(r.deliver(first, ["other", "mother"]) == .choices(["other", "mother"]))
+    precondition(r.host.operations.isEmpty)
+    precondition(r.choose(first, "mother") == .inserted)
+    precondition(r.choose(first, "other") == .ignored)
+    let next = r.start()
+    precondition(r.deliver(next, ["tomorrow"]) == .inserted)
+    precondition(r.host.operations == [" mother", " tomorrow"])
+}
+
+test("iOS Pick once rejects stale fields and cancellations") { r in
+    r.editor.armPickOnce()
+    let stale = r.start()
+    precondition(r.deliver(stale) == .choices(["money", "mother"]))
+    r.host.document = UUID()
+    precondition(r.choose(stale, "mother") == .invalidated)
+    r.editor.armPickOnce()
+    let current = r.start()
+    precondition(r.deliver(current) == .choices(["money", "mother"]))
+    r.editor.cancel()
+    precondition(r.choose(current, "money") == .ignored)
+    r.editor.armPickOnce()
+    r.editor.cancel()
+    precondition(!r.editor.pickOnce && r.host.operations.isEmpty)
+}
+
+test("iOS keyboard punctuation, amounts and page transitions") { _ in
+    let pages: [KeyboardPage] = [.numbers, .symbols]
+    for page in pages {
+        precondition(page.rows?.map { $0.count } == [10, 10, 5])
+        precondition(page.afterInserting(" ") == .letters)
+        precondition(page.afterInserting("\n") == .letters)
+        precondition(page.afterInserting("'") == .letters)
+        precondition(page.afterInserting(".") == page)
+    }
+    let available = Set(pages.flatMap { $0.rows ?? [] }.joined() + "abcdefghijklmnopqrstuvwxyz ")
+    for example in ["$430", "$8.50", "12/18/26", "we're ready!", "a+b_test@example.com", "£8.25", "€20"] {
+        precondition(example.allSatisfy { available.contains($0) })
+    }
+}
+
+test("iOS next-word capitalization respects fields and punctuation") { _ in
+    let sentences = KeyboardCase.sentences
+    precondition(sentences.needsShift(before: nil, hasText: false))
+    precondition(!sentences.needsShift(before: nil, hasText: true))
+    precondition(!sentences.needsShift(before: "one ", hasText: true))
+    precondition(!sentences.needsShift(before: "example.", hasText: true))
+    precondition(!sentences.needsShift(before: "$8.", hasText: true))
+    precondition(sentences.needsShift(before: "Done.", hasText: true, swipe: true))
+    for before in ["Done. ", "What? ", "Yes!” ", "Hi\n", "Hi\n  ", "  "] {
+        precondition(sentences.needsShift(before: before, hasText: true))
+    }
+    precondition(!KeyboardCase.literal.needsShift(before: "", hasText: false))
+    precondition(KeyboardCase.words.needsShift(before: "First ", hasText: true))
+    precondition(KeyboardCase.uppercase.needsShift(before: "A", hasText: true))
+    precondition(SwipeEditor.display("hello", shifted: true, uppercaseAll: false) == "Hello")
+    precondition(SwipeEditor.display("hello", shifted: true, uppercaseAll: true) == "HELLO")
+}
+
+test("iOS no leading spaces after email or currency joiners") { r in
+    for prefix in ["email@", "$", "£", "we'", "#"] {
+        r.host.before = prefix
+        let job = r.start()
+        precondition(r.deliver(job, ["test"]) == .inserted)
+        precondition(r.host.before == prefix + "test")
+    }
+}
+
+test("iOS flagged Instant waits for exactly one explicit choice") { r in
+    let token = r.start()
+    let words = ["SHIT", "shirt", "shift"]
+    precondition(r.deliver(token, words) == .choices(words))
+    precondition(r.host.operations.isEmpty)
+    precondition(r.deliver(token, ["shirt"]) == .ignored)
+    precondition(r.choose(token, "shirt") == .inserted)
+    precondition(r.choose(token, "SHIT") == .ignored)
+    let intentional = r.start()
+    precondition(r.deliver(intentional, ["fuck", "duck"]) == .choices(["fuck", "duck"]))
+    precondition(r.choose(intentional, "fuck") == .inserted)
+    precondition(r.host.operations == [" shirt", " fuck"])
+}
+
+test("iOS flagged choice cancels on field change and leaves later swipes alone") { r in
+    let stale = r.start()
+    let words = ["fucking", "ducking"]
+    precondition(r.deliver(stale, words) == .choices(words))
+    r.host.document = UUID()
+    precondition(r.choose(stale, "ducking") == .invalidated)
+    precondition(r.host.operations.isEmpty)
+    let next = r.start()
+    precondition(r.deliver(next, ["duck", "fuck"]) == .inserted)
+    precondition(r.host.operations == [" duck"])
+}

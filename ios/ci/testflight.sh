@@ -20,6 +20,10 @@ case "$mode" in
       echo "Use a manual run on main for TestFlight." >&2
       exit 1
     fi
+    if [[ ! "${REVIEWED_SHA:-}" =~ ^[0-9a-f]{40}$ || "${GITHUB_SHA:-}" != "$REVIEWED_SHA" || "$(git rev-parse HEAD)" != "$REVIEWED_SHA" ]]; then
+      echo "Signing requires the reviewed source revision." >&2
+      exit 1
+    fi
     : "${APPLE_TEAM_ID:?Add APPLE_TEAM_ID to the testflight environment}"
     : "${ASC_KEY_ID:?Add ASC_KEY_ID to the testflight environment}"
     : "${ASC_ISSUER_ID:?Add ASC_ISSUER_ID to the testflight environment}"

@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "swipe.h"
+#ifdef SWIPELAB_DIAGNOSTICS
+#include "diagnostic.h"
+#include "rerank.h"
+#endif
 #include "scoring.h"
 #include "geometry.h"
 #include "personal_words.h"
@@ -181,24 +185,32 @@ const EnglishIndex& englishIndex() {
 }
 #endif
 
-int rankPath(const float* xy, int count, Text context, Text blocked, char* out, int capacity,
-             const swipelab::PersonalWords* personal=nullptr) {
-    if (!xy || count<2 || count>1024) return 0;
+struct Match { float cost=1e9f; Text text{}; };
+
+const Vocabulary& bundledVocabulary() {
+    static const auto table=vocabulary();
+    return table;
+}
+
+// The keyboard scores all plausible words with context before keeping three.
+// A practice-only caller can instead freeze a longer list on base costs alone.
+template<bool WithContext, size_t K>
+bool collect(const float* xy, int count, Text context, Text blocked,
+             const swipelab::PersonalWords* personal, std::array<Match,K>& best) {
+    if (!xy || count<2 || count>1024) return false;
     std::vector<Point> trace;
     trace.reserve(size_t(count));
     for(int i=0;i<count;++i) {
         const Point p{xy[2*i],xy[2*i+1]};
-        if (!(p.x>=-1.f && p.x<=11.f && p.y>=-1.f && p.y<=4.f)) return 0;
+        if (!(p.x>=-1.f && p.x<=11.f && p.y>=-1.f && p.y<=4.f)) return false;
         trace.push_back(p);
     }
     Curve gesture{};
-    if(!resample(trace,gesture)) return 0;
+    if(!resample(trace,gesture)) return false;
 
-    static const auto table=vocabulary();
+    const auto& table=bundledVocabulary();
     const auto history = swipelab::preceding(context);
     const swipelab::Scoring scoring(history,context);
-    struct Match { float cost=1e9f; Text text{}; };
-    std::array<Match,3> best{};
     auto consider=[&](Text display, Text normalized, float prior, const Curve& shape,
                       const swipelab::Evidence* evidence, bool custom=false) {
         const float start=squared(gesture.front(),shape.front());
@@ -214,7 +226,7 @@ int rankPath(const float* xy, int count, Text context, Text blocked, char* out, 
         if(error>1.65f || blockedBy(blocked,display)) return;
         const float base=1.85f*error+.34f*(start+finish)-prior;
         if (base-1.61f>=best.back().cost) return;
-        float hint=scoring.boost(normalized,evidence);
+        float hint=WithContext ? scoring.boost(normalized,evidence) : 0.f;
 #ifdef SWIPELAB_CONFIDENCE
 #ifndef SWIPELAB_SMALL
         // A single token is too little support for a strong phrase override.
@@ -253,6 +265,13 @@ int rankPath(const float* xy, int count, Text context, Text blocked, char* out, 
         std::transform(key.begin(),key.end(),key.begin(),lower);
         consider(word,key,.18f,shape,swipelab::lookup(key),true);
     });
+    return true;
+}
+
+int rankPath(const float* xy, int count, Text context, Text blocked, char* out, int capacity,
+             const swipelab::PersonalWords* personal=nullptr) {
+    std::array<Match,3> best{};
+    if (!collect<true>(xy,count,context,blocked,personal,best)) return 0;
     int total=0;
     size_t used=0;
     for(auto& match : best) {
@@ -306,3 +325,53 @@ int kb_rank_personal(const float* xy, int count, const char* context, const char
         return 0;
     }
 }
+
+#ifdef SWIPELAB_DIAGNOSTICS
+extern "C" int kb_diagnose(const float* xy, int count, const char* prefix,
+                            const char* target, kb_diagnostic* out) {
+    if (!out) return 0;
+    *out={};
+    if (!prefix || !target) return 0;
+    for (int i=0; prefix[i]; ++i)
+        if (i>=256 || prefix[i]<' ' || prefix[i]>'~') return 0;
+    int length=0;
+    for (; target[length]; ++length)
+        if (length>=24 || !swipelab::isLetter(lower(target[length]))) return 0;
+    if (length<2) return 0;
+    try {
+        constexpr int limit=32;
+        std::array<Match,limit> best{};
+        if (!collect<false>(xy,count,{},{},nullptr,best)) return 0;
+        if (best.front().text.empty()) return 1;
+
+        // Packed spellings are views, not NUL-terminated C strings. Preserve
+        // candidate order and score gaps while shifting all costs nonnegative.
+        std::array<std::string,limit> words;
+        std::array<kb_candidate,limit> list{};
+        int n=0;
+        for (const auto& match:best) {
+            if (match.text.empty()) break;
+            words[n]=match.text;
+            list[n]={words[n].c_str(),match.cost-best.front().cost};
+            ++n;
+        }
+        std::array<kb_result,limit> control{}, contextual{};
+        if (kb_rerank(list.data(),n,nullptr,control.data(),n)!=n ||
+            kb_rerank(list.data(),n,prefix,contextual.data(),n)!=n) return 0;
+        // The label is consulted only after both rankings have been computed.
+        auto position=[&](const auto& result) {
+            for (int i=0; i<n; ++i) {
+                const auto& word=words[result[i].source_index];
+                if (word.size()==size_t(length) &&
+                    std::equal(word.begin(),word.end(),target,
+                               [](char a,char b){return lower(a)==lower(b);})) return i+1;
+            }
+            return 0;
+        };
+        *out={n,position(control),position(contextual)};
+        return 1;
+    } catch (...) {
+        return 0;
+    }
+}
+#endif

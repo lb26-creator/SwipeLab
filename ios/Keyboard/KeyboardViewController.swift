@@ -8,8 +8,13 @@ final class KeyboardViewController: UIInputViewController {
     private let globe = UIButton(type: .system)
     private let mode = UIButton(type: .system)
     private let shift = UIButton(type: .system)
-    private lazy var period = key(".", label: "Period") { $0.insertLiteral($0.board.shifted ? "?" : ".") }
-    private lazy var comma = key(",", label: "Comma") { $0.insertLiteral($0.board.shifted ? "'" : ",") }
+    private let once = UIButton(type: .system)
+    private let pageKey = UIButton(type: .system)
+    private lazy var period = key(".", label: "Period") { $0.insertLiteral(".") }
+    private lazy var comma = key(",", label: "Comma") { $0.insertLiteral(",") }
+    private var page = KeyboardPage.letters
+    private var manualShift = false
+    private var currentDocument: UUID?
     private var instant = true
     private var hiddenWords = Set<String>()
     private let editor = SwipeEditor()
@@ -21,13 +26,13 @@ final class KeyboardViewController: UIInputViewController {
         view.backgroundColor = .secondarySystemBackground
         let root = UIStackView()
         root.axis = .vertical
-        root.spacing = 3
+        root.spacing = 4
         root.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(root)
         let guide = view.safeAreaLayoutGuide
         NSLayoutConstraint.activate([
-            root.leadingAnchor.constraint(equalTo: guide.leadingAnchor, constant: 4),
-            root.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -4),
+            root.leadingAnchor.constraint(equalTo: guide.leadingAnchor, constant: 1),
+            root.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -1),
             root.topAnchor.constraint(equalTo: guide.topAnchor, constant: 3),
             root.bottomAnchor.constraint(equalTo: guide.bottomAnchor, constant: -5)
         ])
@@ -58,7 +63,23 @@ final class KeyboardViewController: UIInputViewController {
         suggestions.spacing = 2
         strip.addArrangedSubview(mode)
         strip.addArrangedSubview(status)
+        configure(once)
+        once.accessibilityHint = "Choose the next swipe before inserting it. Then return to Instant."
+        once.addAction(UIAction { [weak self] _ in
+            guard let self = self else { return }
+            self.board.cancelPan()
+            if self.editor.pickOnce {
+                self.discard()
+            } else {
+                self.editor.armPickOnce()
+                self.showIdle()
+            }
+        }, for: .touchUpInside)
+        strip.addArrangedSubview(once)
         strip.addArrangedSubview(suggestions)
+        let onceWidth = once.widthAnchor.constraint(equalToConstant: 84)
+        onceWidth.priority = .defaultHigh
+        onceWidth.isActive = true
         mode.widthAnchor.constraint(equalToConstant: 70).isActive = true
         root.addArrangedSubview(strip)
         root.addArrangedSubview(board)
@@ -69,7 +90,7 @@ final class KeyboardViewController: UIInputViewController {
         board.onTap = { [weak self] letter in self?.insertLiteral(letter) }
 
         let controls = UIStackView()
-        controls.spacing = 4
+        controls.spacing = 5
         controls.distribution = .fill
         root.addArrangedSubview(controls)
         let space = key("space", label: "Space") { $0.insertLiteral(" ") }
@@ -79,38 +100,55 @@ final class KeyboardViewController: UIInputViewController {
         globe.setImage(UIImage(systemName: "globe"), for: .normal)
         globe.accessibilityLabel = "Next keyboard"
         globe.addTarget(self, action: #selector(handleInputModeList(from:with:)), for: .allTouchEvents)
+        configure(pageKey)
+        pageKey.addAction(UIAction { [weak self] _ in
+            guard let self = self else { return }
+            self.setPage(self.page == .letters ? .numbers : .letters)
+        }, for: .touchUpInside)
         configure(shift)
-        shift.accessibilityLabel = "Shift"
         shift.addAction(UIAction { [weak self] _ in
             guard let self = self else { return }
+            if self.page != .letters {
+                self.setPage(self.page == .numbers ? .symbols : .numbers)
+                return
+            }
+            self.board.cancelPan()
             self.discard()
+            self.manualShift = true
             self.setShift(!self.board.shifted)
         }, for: .touchUpInside)
-        let enter = key("↵", label: "Return") { $0.insertLiteral("\n") }
-        let delete = key("⌫", label: "Delete") { controller in
-            if controller.editor.isPending {
-                controller.discard()
-            } else {
-                controller.textDocumentProxy.deleteBackward()
-            }
+        let enter = key("return", label: "Return") { $0.insertLiteral("\n") }
+        let delete = key("", label: "Delete") { controller in
+            // A pending gesture or candidate strip consumes this explicit tap.
+            let pending = controller.editor.isPending || controller.editor.pickOnce
+            controller.board.cancelPan()
+            controller.discard()
+            if !pending { controller.textDocumentProxy.deleteBackward() }
+            controller.refreshCase()
         }
-        for item in [globe, shift, comma, space, period, delete, enter] {
+        delete.setImage(UIImage(systemName: "delete.left"), for: .normal)
+        for control in [globe, shift, pageKey, delete, enter] {
+            control.backgroundColor = .systemGray4
+        }
+        board.installSideKeys(left: shift, right: delete)
+        for item in [pageKey, globe, comma, space, period, enter] {
             controls.addArrangedSubview(item)
             if item !== space {
-                let width = item.widthAnchor.constraint(equalTo: controls.widthAnchor, multiplier: 0.116)
+                let fraction: CGFloat = item === enter ? 0.20 : (item === pageKey ? 0.14 : 0.11)
+                let width = item.widthAnchor.constraint(equalTo: controls.widthAnchor, multiplier: fraction)
                 width.priority = .defaultHigh
                 width.isActive = true
             }
         }
-        controls.heightAnchor.constraint(equalTo: root.heightAnchor, multiplier: 0.19).isActive = true
-        strip.heightAnchor.constraint(equalTo: root.heightAnchor, multiplier: 0.18).isActive = true
+        controls.heightAnchor.constraint(equalTo: root.heightAnchor, multiplier: 0.18).isActive = true
+        strip.heightAnchor.constraint(equalTo: root.heightAnchor, multiplier: 0.17).isActive = true
         reset()
     }
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         if keyboardHeight == nil {
-            let constraint = view.heightAnchor.constraint(equalToConstant: 254)
+            let constraint = view.heightAnchor.constraint(equalToConstant: 274)
             constraint.priority = UILayoutPriority(999)
             constraint.isActive = true
             keyboardHeight = constraint
@@ -121,12 +159,14 @@ final class KeyboardViewController: UIInputViewController {
     override func viewWillLayoutSubviews() {
         super.viewWillLayoutSubviews()
         globe.isHidden = !needsInputModeSwitchKey
-        keyboardHeight?.constant = traitCollection.verticalSizeClass == .compact ? 190 : 254
+        keyboardHeight?.constant = traitCollection.verticalSizeClass == .compact ? 202 : 274
     }
 
     override func viewWillDisappear(_ animated: Bool) {
         hiddenWords.removeAll()
-        reset()
+        board.cancelPan()
+        discard()
+        currentDocument = nil
         super.viewWillDisappear(animated)
     }
 
@@ -148,6 +188,7 @@ final class KeyboardViewController: UIInputViewController {
     private func configure(_ button: UIButton) {
         button.backgroundColor = .systemBackground
         button.layer.cornerRadius = 7
+        button.layer.cornerCurve = .continuous
         button.tintColor = .label
         button.titleLabel?.font = .systemFont(ofSize: 16, weight: .medium)
         button.titleLabel?.adjustsFontSizeToFitWidth = true
@@ -165,32 +206,89 @@ final class KeyboardViewController: UIInputViewController {
         return button
     }
 
+    private var capitalization: KeyboardCase {
+        let proxy = textDocumentProxy
+        switch proxy.keyboardType ?? .default {
+        case .default, .asciiCapable, .namePhonePad: break
+        default: return .literal
+        }
+        switch proxy.autocapitalizationType ?? .sentences {
+        case .none: return .literal
+        case .words: return .words
+        case .allCharacters: return .uppercase
+        default: return .sentences
+        }
+    }
+
+    private func setPage(_ next: KeyboardPage) {
+        board.cancelPan()
+        discard()
+        if next != page {
+            page = next
+            board.showSymbols(page.rows)
+        }
+        pageKey.setTitle(page == .letters ? "123" : "ABC", for: .normal)
+        pageKey.accessibilityLabel = page == .letters ? "Numbers and punctuation" : "Letters"
+        comma.isHidden = page != .letters
+        period.isHidden = page != .letters
+        refreshCase()
+        showIdle()
+    }
+
+    private func refreshCase(swipe: Bool = false) {
+        manualShift = false
+        let proxy = textDocumentProxy
+        setShift(page == .letters && capitalization.needsShift(
+            before: proxy.documentContextBeforeInput, hasText: proxy.hasText, swipe: swipe))
+    }
+
     private func setShift(_ enabled: Bool) {
         board.shifted = enabled
-        period.setTitle(enabled ? "?" : ".", for: .normal)
-        period.accessibilityLabel = enabled ? "Question mark" : "Period"
-        comma.setTitle(enabled ? "'" : ",", for: .normal)
-        comma.accessibilityLabel = enabled ? "Apostrophe" : "Comma"
-        shift.setImage(UIImage(systemName: enabled ? "shift.fill" : "shift"), for: .normal)
-        shift.accessibilityValue = enabled ? "On" : "Off"
+        shift.backgroundColor = enabled ? .systemBackground : .systemGray4
+        if page == .letters {
+            shift.setTitle(nil, for: .normal)
+            shift.setImage(UIImage(systemName: enabled ? "shift.fill" : "shift"), for: .normal)
+            shift.accessibilityLabel = "Shift"
+            shift.accessibilityValue = enabled ? "On" : "Off"
+        } else {
+            shift.setImage(nil, for: .normal)
+            shift.setTitle(page == .numbers ? "#+=" : "123", for: .normal)
+            shift.accessibilityLabel = page == .numbers ? "More symbols" : "Numbers and punctuation"
+            shift.accessibilityValue = nil
+        }
     }
 
     private func reset() {
-        board.cancelPan()
-        discard()
-        setShift(false)
+        let document = textDocumentProxy.documentIdentifier
+        if currentDocument != document {
+            hiddenWords.removeAll()
+            currentDocument = document
+            setPage(.letters)
+        } else {
+            board.cancelPan()
+            discard()
+            refreshCase()
+        }
     }
 
     private func discard(_ message: String? = nil) {
         editor.cancel()
+        showIdle(message)
+    }
+
+    private func showIdle(_ message: String? = nil) {
         for button in suggestions.arrangedSubviews { button.removeFromSuperview() }
         suggestions.isHidden = true
         status.isHidden = false
         mode.setTitle(instant ? "Instant" : "Pick", for: .normal)
         mode.accessibilityLabel = instant ? "Instant insertion" : "Pick a suggestion"
         mode.accessibilityValue = hiddenWords.isEmpty ? nil : "\(hiddenWords.count) hidden"
-        let hint = instant ? "Lift to insert the first match" : "Tap to insert · Hold to hide"
-        status.text = message ?? (hiddenWords.isEmpty ? hint : "\(hiddenWords.count) hidden · Hold mode to reset")
+        once.isHidden = !instant || page != .letters
+        once.setTitle(editor.pickOnce ? "Cancel" : "Pick once", for: .normal)
+        once.accessibilityLabel = editor.pickOnce ? "Cancel Pick once" : "Pick once"
+        let hint = page != .letters ? "Tap a character" :
+            (editor.pickOnce ? "Swipe to choose" : instant ? "Swipe to insert" : "Tap to insert · Hold to hide")
+        status.text = message ?? (hiddenWords.isEmpty || editor.pickOnce ? hint : "\(hiddenWords.count) hidden · Hold mode to reset")
     }
 
     // UIKit cancels the button's normal touch sequence when its hold recognizer
@@ -214,11 +312,11 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func hideCandidate(_ button: UIButton) -> Bool {
-        guard !instant, button.superview === suggestions,
+        guard button.superview === suggestions,
               let word = button.title(for: .normal),
               editor.isChoosing(at: currentAnchor(textDocumentProxy)) else { return false }
         hiddenWords.insert(word.lowercased())
-        announce("Hid \(word). Hold Pick to reset.")
+        announce("Hid \(word). Hold the mode button to reset.")
         return true
     }
 
@@ -241,8 +339,10 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func beginSwipe() {
-        discard()
-        editor.begin(at: currentAnchor(textDocumentProxy), instant: instant, shifted: board.shifted)
+        if !manualShift { refreshCase(swipe: true) }
+        editor.begin(at: currentAnchor(textDocumentProxy), instant: instant, shifted: board.shifted,
+                     uppercaseAll: board.shifted && capitalization == .uppercase)
+        showIdle()
         if !editor.isPending { discard("Check cursor or tap to spell") }
     }
 
@@ -274,8 +374,9 @@ final class KeyboardViewController: UIInputViewController {
             discard("No match. Tap to spell.")
         case .inserted:
             discard()
-            setShift(false)
+            refreshCase()
         case .choices(let words):
+            once.isHidden = true
             status.isHidden = true
             suggestions.isHidden = false
             for word in words {
@@ -295,13 +396,15 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func displayWord(_ word: String) -> String {
-        board.shifted ? word.prefix(1).uppercased() + String(word.dropFirst()) : word
+        SwipeEditor.display(word, shifted: board.shifted, uppercaseAll: board.shifted && capitalization == .uppercase)
     }
 
     private func insertLiteral(_ letter: String) {
+        board.cancelPan()
         discard()
         let value = board.shifted ? letter.uppercased() : letter
-        setShift(false)
+        let next = page.afterInserting(letter)
         textDocumentProxy.insertText(value)
+        if page != next { setPage(next) } else { refreshCase() }
     }
 }

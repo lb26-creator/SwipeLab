@@ -53,16 +53,33 @@ final class SwipeEditor {
         let anchor: Anchor
         let instant: Bool
         let shifted: Bool
+        let uppercaseAll: Bool
         var stage = Stage.tracking
     }
 
     private var pending: Pending?
     var isPending: Bool { pending != nil }
 
-    func cancel() { pending = nil }
+    private(set) var pickOnce = false
 
-    func begin(at anchor: Anchor?, instant: Bool, shifted: Bool) {
-        pending = anchor.map { Pending(anchor: $0, instant: instant, shifted: shifted) }
+    func cancel() {
+        pending = nil
+        pickOnce = false
+    }
+
+    // Ask before committing one uncertain word. There is no post-commit
+    // delete/reinsert sequence or retained history of previously entered text.
+    func armPickOnce() {
+        cancel()
+        pickOnce = true
+    }
+
+    func begin(at anchor: Anchor?, instant: Bool, shifted: Bool, uppercaseAll: Bool = false) {
+        let commitOnLift = instant && !pickOnce
+        pickOnce = false
+        pending = anchor.map {
+            Pending(anchor: $0, instant: commitOnLift, shifted: shifted, uppercaseAll: uppercaseAll)
+        }
     }
 
     func lift(at anchor: Anchor?) -> (token: UUID, preceding: String)? {
@@ -78,7 +95,11 @@ final class SwipeEditor {
               case .ranking = request.stage else { return .ignored }
         guard request.anchor == anchor else { cancel(); return .invalidated }
         guard let first = words.first, !first.isEmpty else { cancel(); return .noMatch }
-        if request.instant { return commit(first, for: request, insert: insert) }
+        // Keep the model's order and allow every candidate. A flagged first
+        // choice must be selected explicitly, even in Instant mode.
+        if request.instant && !ChoicePolicy.requiresPick(first) {
+            return commit(first, for: request, insert: insert)
+        }
         pending?.stage = .choosing(words)
         return .choices(words)
     }
@@ -99,13 +120,62 @@ final class SwipeEditor {
 
     private func commit(_ word: String, for request: Pending, insert: (String) -> Void) -> Result {
         var prefix = ""
-        if let last = request.anchor.before?.last, !last.isWhitespace, !"([{“‘'/–-".contains(last) {
+        if let last = request.anchor.before?.last, !last.isWhitespace, !"([{“‘'/–-@#$£€¥_".contains(last) {
             prefix = " "
         }
-        let shown = request.shifted ? word.prefix(1).uppercased() + String(word.dropFirst()) : word
+        let shown = Self.display(word, shifted: request.shifted, uppercaseAll: request.uppercaseAll)
         // The host can call back synchronously while handling an insertion.
         cancel()
         insert(prefix + shown)
         return .inserted
+    }
+
+    static func display(_ word: String, shifted: Bool, uppercaseAll: Bool) -> String {
+        if uppercaseAll { return word.uppercased() }
+        return shifted ? word.prefix(1).uppercased() + String(word.dropFirst()) : word
+    }
+}
+
+/// Shared by the keyboard and the UIKit-free tests. Punctuation changes the
+/// next insertion only. The existing text is never edited by these rules.
+enum KeyboardPage {
+    case letters, numbers, symbols
+
+    var rows: [String]? {
+        switch self {
+        case .letters: return nil
+        case .numbers: return ["1234567890", "-/:;()$&@\"", ".,?!'"]
+        case .symbols: return ["[]{}#%^*+=", "_\\|~<>€£¥•", ".,?!'"]
+        }
+    }
+
+    func afterInserting(_ key: String) -> Self {
+        if key == " " || key == "\n" || key == "'" { return .letters }
+        return self
+    }
+}
+
+enum KeyboardCase {
+    case literal, sentences, words, uppercase
+
+    func needsShift(before: String?, hasText: Bool, swipe: Bool = false) -> Bool {
+        switch self {
+        case .literal: return false
+        case .uppercase: return true
+        case .words, .sentences: break
+        }
+        guard let before = before, let last = before.last else { return !hasText }
+        if self == .words {
+            return swipe || last.isWhitespace || "-/([{".contains(last)
+        }
+        // Swipes supply an intervening space after sentence punctuation.
+        // Plain taps still allow decimal points and domain names.
+        let suffix = before.suffix(64)
+        for c in suffix.reversed() {
+            if c.isNewline { return true }
+            if c.isWhitespace || "\"')]}”’“‘([".contains(c) { continue }
+            return ".!?…".contains(c) && (last.isWhitespace || swipe)
+        }
+        return before.count < 64
     }
 }

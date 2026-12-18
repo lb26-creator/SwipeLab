@@ -22,8 +22,10 @@ For local testing on a different developer team, change `SWIPELAB_ID` in `projec
 
 1. In Settings, open General › Keyboard › Keyboards › Add New Keyboard and choose SwipeLab. If using a simulator, disconnect its simulated hardware keyboard if needed.
 2. In SwipeLab, focus the practice field and hold the globe key to select the keyboard. iOS may provide the globe below the keyboard.
-3. In **Instant**, swipe a word and lift your finger. The first available match is inserted once. Tap **Instant** to enter **Pick** mode. Now each swipe shows up to three candidates. Tap one to commit, or swipe again to discard the pending choices. Delete dismisses an open choice before it deletes a character.
-4. Tap individual letters to enter unsupported words. Shift capitalizes the next letter or first letter of a chosen word. Shift also changes period to question mark and comma to apostrophe. Swiped words add a leading space when appropriate. Tapped letters insert literally, so add a space before switching to tap typing.
+3. In **Instant**, swipe a word and lift your finger. The first available match is inserted once. For a flagged first choice, Instant shows the original suggestions and waits for an explicit tap. Tap **Instant** to enter **Pick** mode. Now each swipe shows up to three candidates. Tap one to commit, or swipe again to discard the pending choices. Delete dismisses an open choice before it deletes a character.
+4. In Instant, tap **Pick once** before swiping an uncertain word. Tap the intended candidate to insert it once. The next swipe returns to Instant. Cancel, Delete, moving the cursor or changing fields dismisses the choice. The extension cannot atomically replace an earlier insertion through the document proxy, so alternatives are offered before committing.
+5. Tap individual letters to enter unsupported words. Shift overrides the automatic case for the next letter or word. Ordinary text fields can request sentence, word or full capitalization. Email and URL fields stay literal. Swiped words add a leading space when appropriate. Add a space yourself before switching to tap typing.
+6. Tap **123** for numbers, currency and punctuation. Tap **#+=** for more symbols. **ABC**, space, return and apostrophe take you back to letters. To enter a decimal amount use **123** and tap the dollar sign, digits and decimal point without leaving the page.
 
 ## Hide unwanted suggestions
 
@@ -37,7 +39,7 @@ From the repository root on a Mac with the Swift compiler, run
 
 ```sh
 mkdir -p build
-swiftc -swift-version 5 ios/Keyboard/SwipeEditor.swift ios/Tests/main.swift -o build/ios-editor-tests
+swiftc -swift-version 5 ios/Keyboard/ChoicePolicy.swift ios/Keyboard/SwipeEditor.swift ios/Tests/main.swift -o build/ios-editor-tests
 ./build/ios-editor-tests
 ```
 
@@ -51,8 +53,10 @@ SwipeLab checks a document identifier, the byte lengths of the context the proxy
 - Swipe a word, add more words and punctuation, then wait. Confirm earlier characters remain intact. Repeat in Notes and compare with the practice field. A host app can make its own edits.
 - In Pick mode, swipe a word and move the cursor or change fields before choosing. Old choices should disappear. A swipe over a selection must leave selected text intact. Direct taps follow the host's normal insertion and selection rules.
 - In Pick, enter “Please ask” and swipe “Terri”. Hold the Terri suggestion. Confirm nothing is inserted on release. Swipe the word again and check that it is absent. Try Instant too. Hold the mode button and verify the mode stays unchanged and the word is available again. Repeat with VoiceOver and by dismissing and reopening the keyboard.
+- In a blank field with sentence capitalization, swipe two sentences separated by a period. Verify the initial capitals, manual Shift override and immediate Pick once selection. Test the same action with the cursor moved before choosing. The original text should remain intact.
+- Enter `$8.50`, `12/18/26`, `we're` and `a+b_test@example.com`. Check that 123 and #+= work in both orientations and that dragging on numbers never inserts a predicted word.
 - Test rotation, VoiceOver labels, the globe key, Shift, explicit delete and return. Verify basic input works in airplane mode. Secure fields and some apps use the system keyboard.
 
 ## Scope
 
-The [expanded dictionary](../docs/expanded-english.md) and [comparison trial](../docs/device-trial.md) are experimental. The host may provide limited or no preceding text. Candidate ranking is synchronous and should be profiled on real devices. SwipeLab currently has one English letter layout, limited punctuation and no numeric or emoji layout. Mode choices last for the current extension instance. No user dictionary or adaptive training is present. The device archive compiles on GitHub-hosted macOS. Signing and real typing behavior still need confirmation on the intended Apple team and device.
+The [expanded dictionary](../docs/expanded-english.md) and [comparison trial](../docs/device-trial.md) are experimental. The host may provide limited or no preceding text. Candidate ranking is synchronous and should be profiled on real devices. SwipeLab has an English letter layout and two pages of tap-only punctuation, numbers and symbols. Use the system keyboard for emoji. Mode choices last for the current extension instance. No user dictionary or adaptive training is present. The device archive compiles on GitHub-hosted macOS. Signing and real typing behavior still need confirmation on the intended Apple team and device.

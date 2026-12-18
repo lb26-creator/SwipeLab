@@ -6,7 +6,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    CURRENT_PROJECT_VERSION: "1"
+    CURRENT_PROJECT_VERSION: "3"
     MARKETING_VERSION: "0.1.0"
     TARGETED_DEVICE_FAMILY: "1,2"
     CODE_SIGN_STYLE: Automatic
@@ -18,11 +18,17 @@ targets:
     platform: iOS
     sources:
       - Host
+      - path: Keyboard/LetterBoard.swift
+      - path: ../core/swipe.cpp
+      - path: ../core/rerank.cpp
       - path: ../lexicon/scowl/SCOWL.txt
         buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: "$(SWIPELAB_ID)"
+        SWIFT_OBJC_BRIDGING_HEADER: "$(SRCROOT)/Host/PracticeBridge.h"
+        GCC_PREPROCESSOR_DEFINITIONS: "$(inherited) SWIPELAB_DIAGNOSTICS=1"
+        CLANG_CXX_LANGUAGE_STANDARD: "c++17"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     info:
       path: Generated/Host-Info.plist
@@ -54,6 +60,7 @@ targets:
       - path: ../lexicon/scowl/SCOWL.txt
         buildPhase: resources
       - path: ../core/swipe.cpp
+      - path: ../core/mobile_personal.cpp
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: "$(SWIPELAB_ID).keyboard"
